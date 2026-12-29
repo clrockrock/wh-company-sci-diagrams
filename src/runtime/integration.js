@@ -2,10 +2,10 @@ const gJourneys=[
  ['线上扫码','企业前端',['enterprise-orders','enterprise-detail','payment-current','payment-start','payment-refresh'],['从列表取号','确认订单','恢复当前动作','允许时发起','按原尝试刷新']],
  ['银行转账回单','企业与运营财务',['offline-stage','offline-submit','ops-receipt-queue','ops-receipt-review'],['暂存凭证','提交回单','领取待核回单','核对结果']],
  ['取得电子票件','企业与运营财务',['enterprise-invoice-apply','finance-invoice-stage','finance-invoice-bind','enterprise-invoice-download'],['申请发票','暂存已开票件','绑定有效票件','授权下载']],
- ['到账后并行交接','并行两路 / 独立确认',['product-paid-event','delivery-and-recovery','inbox-audience'],['识别到账事件','说明双目标独立投递','核对站内收件对象']]
+ ['到账后分别交接','两个目的地 / 独立确认',['product-paid-event','delivery-and-recovery','inbox-audience'],['识别到账事件','说明双目标独立投递','核对站内收件对象']]
 ];
 function journeyLinks(ids,labels,at=''){const parallel=ids.includes('product-paid-event');return ids.map((id,i)=>guideMap[id]?(i?(parallel?'<span aria-hidden="true">·</span> ':'<span aria-hidden="true">›</span> '):'')+(at===id?'<b aria-current="step">'+E(labels[i])+'</b>':'<a href="#integration/'+E(id)+'">'+E(labels[i])+'</a>'):'').join(' ')}
-function journeysIndex(){return '<details class="gJourneys"><summary>按业务顺序接入 <small>4 条常用路径</small></summary><p>前两列说明办理场景与参与角色；最后一列可直达对应契约。商品与站内是并行目标，不是串行依赖。</p><div>'+gJourneys.map(([name,role,ids,labels])=>'<section><strong>'+name+'</strong><small>'+role+'</small><nav aria-label="'+name+'的任务">'+journeyLinks(ids,labels)+'</nav></section>').join('')+'</div></details>'}
+function journeysIndex(){return '<details class="gJourneys"><summary>按业务顺序接入 <small>4 条常用路径</small></summary><p>前两列说明办理场景与参与角色；最后一列可直达对应契约。商品与站内分别确认与重试；一项成功不要求另一项先成功，并不表示同时发送。</p><div>'+gJourneys.map(([name,role,ids,labels])=>'<section><strong>'+name+'</strong><small>'+role+'</small><nav aria-label="'+name+'的任务">'+journeyLinks(ids,labels)+'</nav></section>').join('')+'</div></details>'}
 function journeyStep(id){const j=gJourneys.find(t=>t[2].includes(id));return j?'<nav class="gStep" aria-label="关联办理顺序"><strong>'+E(j[0])+'</strong><div>'+journeyLinks(j[2],j[3],id)+'</div></nav>':''}
 
 

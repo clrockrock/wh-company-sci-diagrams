@@ -5,7 +5,7 @@
     "role": "业务上游",
     "title": "新建订单并取得 orderNo",
     "method": "服务间 POST",
-    "path": "受控结算接口（非前端地址）",
+    "path": "/internal/orders/checkouts",
     "summary": "由已授权业务上游服务提交已确认价格，订单服务返回本次业务订单号。成功结果中取 value.orderNo；前端已有订单从自己有权列表取订单号，不直接调用内部建单接口。",
     "request": [
       [
@@ -2773,10 +2773,10 @@
     "title": "获取可见消息列表",
     "summary": "按不透明游标翻页。返回的列表和未读总数使用相同的实时权限过滤。",
     "method": "GET",
-    "path": "/api/inbox/{realm}/list",
+    "path": "/api/inbox/{endpoint}/list",
     "request": [
       [
-        "{realm}",
+        "{endpoint}",
         "路径 · 必填",
         "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
       ],
@@ -2866,10 +2866,10 @@
     "title": "查询未读数",
     "summary": "徽标只统计本人当前可见且尚未标读的收件记录。",
     "method": "GET",
-    "path": "/api/inbox/{realm}/unread",
+    "path": "/api/inbox/{endpoint}/unread",
     "request": [
       [
-        "{realm}",
+        "{endpoint}",
         "路径 · 必填",
         "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
       ]
@@ -2921,10 +2921,10 @@
     "title": "读取消息正文",
     "summary": "读取详情没有标读副作用；正文结构化，不从消息中提取第三方链接。",
     "method": "GET",
-    "path": "/api/inbox/{realm}/messages/{messageId}",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}",
     "request": [
       [
-        "{realm}",
+        "{endpoint}",
         "路径 · 必填",
         "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
       ],
@@ -3000,10 +3000,10 @@
     "title": "显式标记本人已读",
     "summary": "这是写动作，不是查看详情的别名。仅改变当前会话所属收件人的记录。",
     "method": "POST",
-    "path": "/api/inbox/{realm}/messages/{messageId}/read",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}/read",
     "request": [
       [
-        "{realm}",
+        "{endpoint}",
         "路径 · 必填",
         "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
       ],
@@ -3069,10 +3069,10 @@
     "title": "核准后再打开业务页面",
     "summary": "列表里显示操作入口并不等于可以跳转；每次打开业务对象都由服务端再查目标可用性与当前权限。",
     "method": "GET",
-    "path": "/api/inbox/{realm}/messages/{messageId}/jump",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}/jump",
     "request": [
       [
-        "{realm}",
+        "{endpoint}",
         "路径 · 必填",
         "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
       ],

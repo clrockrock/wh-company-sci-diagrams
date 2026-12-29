@@ -1,0 +1,48 @@
+{
+  "revision": "51122e59999d45d93b7b081fab6422d53dece451",
+  "controllers": {
+    "InboxApiController.java": [
+      "GET /api/inbox/session",
+      "GET /api/inbox/{endpoint}/list",
+      "GET /api/inbox/{endpoint}/unread",
+      "GET /api/inbox/{endpoint}/messages/{messageId}",
+      "POST /api/inbox/{endpoint}/messages/{messageId}/read",
+      "GET /api/inbox/{endpoint}/messages/{messageId}/jump"
+    ],
+    "OrderApiController.java": [
+      "GET /api/orders",
+      "GET /api/orders/{orderNo}",
+      "POST /api/orders/{orderNo}/payment-attempts",
+      "GET /api/orders/{orderNo}/payment-attempts/current",
+      "POST /api/orders/{orderNo}/payment-attempts/{attemptId}/refresh",
+      "POST /api/orders/{orderNo}/offline-receipts",
+      "GET /api/orders/{orderNo}/invoice",
+      "POST /api/orders/{orderNo}/invoices",
+      "GET /api/orders/{orderNo}/invoices/{attachmentId}/download",
+      "GET /api/orders/{orderNo}/offline-receipt-attachments/{attachmentId}/download",
+      "POST /api/orders/attachments"
+    ],
+    "OrderOpsApiController.java": [
+      "GET /api/ops/orders",
+      "GET /api/ops/orders/{orderNo}",
+      "POST /api/ops/orders/{orderNo}/close",
+      "POST /api/ops/orders/{orderNo}/offline-receipts/{receiptId}/review",
+      "GET /api/ops/offline-receipts",
+      "GET /api/ops/invoices",
+      "GET /api/ops/recon-cases",
+      "GET /api/ops/orders/{orderNo}/offline-receipt-attachments/{attachmentId}/download",
+      "GET /api/ops/orders/{orderNo}/recon-cases",
+      "POST /api/ops/recon-cases/{caseNo}/resolve",
+      "POST /api/ops/orders/{orderNo}/invoice-receiver",
+      "POST /api/ops/orders/{orderNo}/invoices/{invoiceNo}/attachments",
+      "POST /api/ops/orders/{orderNo}/invoices/{invoiceNo}/upload",
+      "POST /api/ops/orders/{orderNo}/invoices/{invoiceNo}/revoke"
+    ],
+    "WechatCallbackApiController.java": [
+      "POST /api/payments/wechat/callback"
+    ],
+    "OrderInternalController.java": [
+      "POST /internal/orders/checkouts"
+    ]
+  }
+}

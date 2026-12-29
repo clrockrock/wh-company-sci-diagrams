@@ -33,7 +33,7 @@ html[data-tone=light] .inspector{position:sticky;top:16px;height:auto;max-height
 .figure-dossier{margin-top:21px;border-top:1px solid var(--ink);padding:14px 0 0}.dossier-heading{display:flex;align-items:baseline;justify-content:space-between;gap:15px}
 .dossier-heading small,.group-head small{font:10px var(--mono);letter-spacing:.1em;color:var(--acc)}.dossier-heading h2{font-size:21px;line-height:1.3;margin:3px 0 0;letter-spacing:-.035em}
 #dossierMeta{font:11px var(--font);color:var(--mut)}.figure-dossier .notes{margin-top:13px}.figure-dossier .notes>h3,.localRefs h3,#decisions h4{font-size:13px;margin:0;color:var(--mid);font-weight:630}.figure-dossier .note{margin-top:5px;padding-top:8px}
-.figure-dossier #review{border-block:1px solid var(--rule);margin-top:6px;font-size:14px;padding:9px 0}.figure-dossier #review summary{padding:4px 0;min-height:31px}
+.figure-dossier #folio-rules{border-block:1px solid var(--rule);margin-top:6px;font-size:14px;padding:9px 0}.figure-dossier #folio-rules summary{padding:4px 0;min-height:31px}
 #decisions{padding:6px 0 0}#choiceBody ul{margin:6px 0}#related:empty{display:none}.localRefs{display:flex;align-items:baseline;gap:14px;padding:13px 0 3px}
 .localRefs>div{display:flex;flex-wrap:wrap;gap:5px 15px}.localRefs h3{white-space:nowrap}.localRefs a{font-size:12px;line-height:1.7;color:var(--acc)}.localRefs small{font:10px var(--mono);margin-right:4px}.localRefs a span{font-size:11px;margin-left:3px}
 footer{margin-top:22px;border-top:1px solid var(--rule);padding-top:12px}#returnCase{display:inline-flex;align-items:center;color:var(--acc);font-size:12px;padding:7px 0 0}
