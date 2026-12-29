@@ -8,3 +8,9 @@ body>.shell:not(.paperShell),body>.skip{display:none}html.atlas-ready body>.shel
 
 .paperCompact{display:none}.paperRail .rail-extra{display:flex;flex-wrap:wrap;gap:6px 16px}.paperRail .rail-extra a{color:var(--acc)}
 @media(max-width:850px){.paperCompact{display:block}.paperWide{display:none}}
+.paperRules,.paperObservations{border-block:1px solid var(--rule);margin:8px 0;padding:9px 0;font-size:14px}.paperRules summary,.paperObservations summary{cursor:pointer;color:var(--acc);font-weight:600;line-height:1.55}.paperChoices h4{font-size:13px;margin:12px 0 6px}.paperChoices li{margin:8px 0;line-height:1.6}.paperChoices li p{margin:4px 0}.paperRelated{display:flex;flex-wrap:wrap;gap:8px 15px;padding:7px 0}.paperRelated a{font-size:12px}.paperObservation{border-top:1px solid var(--fine);padding:14px 0;overflow-wrap:anywhere}.paperObservation .focusStep{font-size:18px}.paperObservation .focusTitle{font-size:15px;margin:3px 0 8px}.paperObservation .focusLabel,.paperObservation .focusVal{display:inline-block;margin:5px 10px 3px 0}.paperContext{font:12px/1.5 var(--font);color:var(--mut);margin:6px 0}.paperReading{font-size:14px;line-height:1.8}
+
+.paperAlias{display:none}.paperAlias:target~.paperDefault{display:none}.paperAlias:target+.paperPage{display:block}
+
+.paperComplete{display:none}.paperComplete summary{cursor:pointer;color:var(--acc);font-size:13px;font-weight:600}.paperComplete .paperPlate{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.paperComplete .paperPlate svg{min-width:700px;max-width:none}
+@media(max-width:850px){.paperComplete{display:block;margin:12px 0}}

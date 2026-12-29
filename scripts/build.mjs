@@ -13,7 +13,7 @@ const enc=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u202
 const atlas=Object.fromEntries(['orders','payments','messages'].map(k=>[k,data(k)]));
 const guides=data('integration'),schema=data('schema'),releases=data('releases'),version=releases[0].version;
 const log=releases.map(({commit,version:v,date,changes})=>'<section class="versionEntry"><h3>'+esc(v?'v'+v:'历史发布 · '+commit)+'<time datetime="'+esc(date)+'">'+esc(date)+'</time></h3><ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>').join('');
-const parts=['runtime/basics','render/primitives','runtime/folio','render/illustration','render/sequence','render/topology','render/lanes-and-flow','render/schema','runtime/selection','runtime/checks','@guides','runtime/integration','runtime/navigation','runtime/version'];
+const parts=['runtime/basics','render/primitives','runtime/folio','render/illustration','render/sequence','render/topology','render/lanes-and-flow','render/schema','render/figure-notes','runtime/selection','runtime/checks','@guides','runtime/integration','runtime/navigation','runtime/version'];
 const files=parts.filter(k=>!['runtime/folio','@guides','runtime/navigation','runtime/version'].includes(k));
 const app=parts.map(f=>f==='@guides'?'const GUIDES='+enc(guides)+';\n':js(f)).join('\n');
 const values={CSS:['base','layout','reference','editions'].map(f=>read('src/styles/'+f+'.css')).join('\n'),ATLAS:'const ATLAS='+enc(atlas)+', SCHEMA='+enc(schema)+';',APP:app,VERSION:esc(version),LOG:log,PAPER:makeEdition({atlas,guides,schema,version,read,files,log})};

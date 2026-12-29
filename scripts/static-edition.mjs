@@ -28,20 +28,40 @@ export function makeEdition({atlas,guides,schema,version,read,files,log}) {
      return svg.replace(/id="([^"]+)"/g,(_,v)=>'id="'+stamp+v+'"').replace('aria-labelledby="svgTitle svgDesc"','aria-labelledby="'+stamp+'svgTitle '+stamp+'svgDesc"').replace(/url\(#([^)]*)\)/g,(_,v)=>'url(#'+stamp+v+')').replace(/ (?:role="button"|tabindex="0")/g,'');
     };
     const wide=draw(false),compact=draw(true);
-    const plots='<div class="paperPlate paperWide">'+wide+'</div><div class="paperPlate paperCompact">'+compact+'</div>';
-    const text=s.rows.map(r=>k==='er'?r[0]+' ('+r[1]+') · '+r[2]+' · '+r[4]+' ('+r[3]+')，'+(r[5]?'业务关联':'外键约束'):k==='sequence'?s.actors[r[0]]+' → '+s.actors[r[1]]+'：'+r[2]:s.actors[r[0]]+'：'+r[1]);
+    const complete=k==='er'?'<details class="paperComplete"><summary>查看完整关系图</summary><div class="paperPlate" tabindex="0" aria-label="完整实体关系图，可横向滚动">'+draw(false)+'</div></details>':'';
+    const plots='<div class="paperPlate paperWide">'+wide+'</div><div class="paperPlate paperCompact">'+compact+'</div>'+complete;
+    ctx.sceneModule=m;ctx.sceneIndex=i;
+    const [title,caption]=evalIn('figureHeading(sceneModule,sk,sceneIndex,scene)');
     const tabs=Object.entries(forms).map(([kk,l])=>a(m+'/'+kk,l)).join(' · ');
-    const inspector=k==='er'?[s.nodes[focus][0],s.nodes[focus][2]]:k==='sequence'?[s.rows[focus][2],s.actors[s.rows[focus][0]]+' → '+s.actors[s.rows[focus][1]]]:[s.rows[focus][1],s.actors[s.rows[focus][0]]];
-    const body=hero(d.nav+' / '+label,s.short||s.title,s.caption)+'<nav class="workbar">'+tabs+'</nav><div class="workarea"><section class="figure"><div class="figure-toolbar">'+esc(s.title)+'</div>'+plots+'<details class="paperText"><summary>图版文字</summary><ol>'+text.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details><div class="notes">'+(s.notes||[]).map(([t,b])=>'<article class="note"><h3>'+esc(t)+'</h3><p>'+esc(b)+'</p></article>').join('')+'</div>'+evalIn('schemaSpread(namekey)')+'</section><aside class="inspector"><div class="insph">读图注释 <i>FIELD NOTE</i></div><p class="focusTitle">'+esc(inspector[0])+'</p><p>'+esc(inspector[1])+'</p></aside></div>';
-    const page=article(key,body);if(key==='orders/er')first=page;else all.push(page);
+    const labels=k==='er'?'实体释义':'步骤与职责说明';
+    const observations=Array.from({length:k==='er'?s.nodes.length:s.rows.length},(_,n)=>{
+     ctx.focusN=n;return '<article class="paperObservation" data-observation="'+n+'">'+evalIn('inspectorHTML(scene,sk,focusN)')+'</article>';
+    }).join('');
+    ctx.focusN=focus;
+    const ruleBody=evalIn('noteHTML(attrs(scene,sk))');
+    const choices=evalIn('figureChoices(scene)');
+    const crossLinks=evalIn('figureLinks(scene)');
+    const interfaces=evalIn("relatedGuides('#'+namekey)").map(t=>a('integration/'+t.id,t.title)).join('');
+    const caseLinks=evalIn('caseSet(sceneModule,sk,sceneIndex)').map(([id,t])=>a('review/'+id,id+' · '+t)).join('');
+    const refs=(title,cls,body)=>body?'<section class="localRefs '+cls+'"><h3>'+esc(title)+'</h3><div>'+body+'</div></section>':'';
+    const legend=k==='er'?'实线：有外键约束 · 虚线：业务关联':k==='lanes'?'实线：职责交接 · 虚线：按条件流转':'实线：发起或处理 · 虚线：返回结果';
+    const ctxText=evalIn('figureContext(sceneModule,sk,sceneIndex,scene)').replace('点选实体查看业务关系','查看实体释义可了解业务关系').replace('点选步骤查看交接双方','步骤与职责说明列出交接双方');
+    const dossier='<section class="figure-dossier"><div class="dossier-heading"><div><small>FIELD GUIDE</small><h2>图版说明</h2></div></div><section class="notes"><h3>读图要点</h3>'+evalIn('figureNotes(scene)')+'</section><details class="paperRules" open><summary>'+esc(evalIn('figureRuleTitle(sk)'))+'</summary><div class="paperRuleBody">'+ruleBody+'</div>'+(choices?'<section class="paperChoices"><h4>判定条件与处理结果</h4>'+choices+'</section>':'')+(crossLinks?'<nav class="paperRelated" aria-label="关联图版">'+crossLinks+'</nav>':'')+'</details><details class="paperObservations"><summary>'+labels+' · '+(k==='er'?s.nodes.length:s.rows.length)+' 项</summary>'+observations+'</details>'+refs('对接此流程','paperInterfaces',interfaces)+refs('本图核对点','paperChecks',caseLinks)+'</section>';
+    const body=hero(d.nav+' / '+label,title,caption)+'<nav class="workbar">'+tabs+'</nav><div class="workarea"><section class="figure"><div class="figure-toolbar">'+esc(s.title)+'</div><p class="paperContext">'+esc(legend)+'<br>'+esc(ctxText)+'</p>'+plots+'<details class="paperText"><summary>图版文字</summary>'+evalIn('figureTranscript(scene,sk)')+'</details>'+dossier+evalIn('schemaSpread(namekey)')+'</section><aside class="inspector"><div class="insph">读图注释 <i>FIELD NOTE</i></div>'+evalIn('inspectorHTML(scene,sk,focusN)')+'</aside></div>';
+    const alias=i===0?'<span class="paperAlias" id="'+esc(key+"/1")+"\" aria-hidden=\"true\"></span>":'';
+    const page=alias+article(key,body);if(key==='orders/er')first=page;else all.push(page);
    }
   }nav.push('<details><summary>'+esc(d.nav)+'</summary>'+links.join('')+'</details>');
  }
  for(const t of guides){ctx.t=t;const content=evalIn('taskPage(t)').replace(/<button[^>]*class="copyCode"[^>]*>.*?<\/button>/gs,'').replace(/ id="[^"]*"/g,'');all.push(article('integration/'+t.id,content))}
- all.push(article('integration',hero('开发 / INTEGRATION','对接指南','按业务模块查询字段、示例及联调条件。')+Object.keys(atlas).map(k=>'<section class="paperDept"><h2>'+esc(atlas[k].nav)+'</h2>'+guides.filter(t=>t.module===k).map(t=>a('integration/'+t.id,t.title)).join('')+'</section>').join('')));
+ all.push(article('integration',evalIn('guideIndex(true)').replace(/ id="[^"]*"/g,'')));
  const facts=evalIn('facts');const checks=()=>facts.map(([id,title,explain,m,k,j])=>'<article class="note"><h3>'+esc(id)+' · '+esc(title)+'</h3><p>'+esc(explain)+'</p>'+a(m+'/'+k+(j?'/'+(j+1):''),'查看对应图版')+'</article>').join('');
- all.push(article('review',hero('会审 / REVIEW','会议核对清单','按问题定位关联图版。')+checks()));
+ all.push(article('review',hero('会审 / REVIEW','会议核对清单','从核对点进入对应图版；这里列的是会议要确认的预期行为，不代表生产验收已通过。')+checks()));
  for(const [id,title,explain,m,k,j] of facts)all.push(article('review/'+id,hero('会审核对 / '+id,title,explain)+a(m+'/'+k+(j?'/'+(j+1):''),'查看对应图版')+' · '+a('review','全部核对项')));
+ const reading=read('src/document.html').match(/<dialog id="dlg">.*?<\/h2>(.*?)<\/dialog>/s)[1]
+   .replace('手机实体图默认只展开当前实体的关联，可切换聚焦对象。','手机实体图默认展开当前实体关联，可在下方查看所有实体释义与关系。')
+   .replace('场景选择器可查看其他流程；','左侧场景目录可查看其他流程；').replace('键盘可用 Tab 导航、回车选择，浏览器可直接打印。','键盘可用 Tab 导航、回车打开链接，浏览器可直接打印。');
+ all.push(article('reading',hero('阅读指南 / READING GUIDE','阅读指南','图版阅读方式')+'<section class="paperReading">'+reading+'</section>'));
  all.push(article('versions',hero('版本 / EDITIONS','版本日志','未编号的历史发布以实际提交号标识。')+log));
- return '<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>'+art+'</defs></svg><div class="shell paperShell"><aside class="rail paperRail">'+brand+'<div class="railgroup"><div class="zone">业务图谱 <span>ATLAS</span></div>'+nav.join('')+'</div><div class="rail-extra">'+a('integration','对接指南')+a('review','会议核对')+'</div><div class="rail-end"><a class="versionTrigger" href="#versions">v'+esc(version)+' · 版本日志</a></div></aside><main><div class="topline">架构文库 / 交易架构图册</div>'+all.join('')+first+'<footer>交易架构图册<span>TRANSACTION ATLAS</span></footer></main></div>';
+ return '<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>'+art+'</defs></svg><div class="shell paperShell"><aside class="rail paperRail">'+brand+'<div class="railgroup"><div class="zone">业务图谱 <span>ATLAS</span></div>'+nav.join('')+'</div><div class="rail-extra">'+a('integration','对接指南')+a('review','会议核对')+a('reading','阅读指南')+'</div><div class="rail-end"><a class="versionTrigger" href="#versions">v'+esc(version)+' · 版本日志</a></div></aside><main><div class="topline">架构文库 / 交易架构图册</div>'+all.join('')+first+'<footer>交易架构图册<span>TRANSACTION ATLAS</span></footer></main></div>';
 }

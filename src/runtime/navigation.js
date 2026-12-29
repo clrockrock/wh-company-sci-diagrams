@@ -5,11 +5,6 @@ function asMode(text,move=false){
  q('.diagram-frame .swipe').hidden=asText;q('#legend').hidden=asText;q('.zoom').hidden=asText;q('#nodeNav').hidden=asText||route()[1]!=='er'||innerWidth>=851;q('#inspector').hidden=asText;
  if(!asText)zoom();if(move)(asText?q('#readText'):q('#plotMode')).focus({preventScroll:true});
 }
-function caseSet(){
- const [m,k,j]=route(),ids=new Set(reviewedLinks[[m,k,j].join('/')]||[]);
- for(const [id,, ,mm,kk,jj] of facts){if(mm===m&&kk===k&&jj===j)ids.add(id)}
- return facts.filter(c=>ids.has(c[0]));
-}
 function localItems(){fillGuideLinks();
  const items=caseSet(),sec=q('#localRefs');sec.hidden=!items.length;
  sec.querySelector('div').innerHTML=items.map(([id,t])=>'<a id="local-'+id+'" href="#review/'+id+'"><small>'+id+'</small>'+E(t)+'<span aria-hidden="true">↗</span></a>').join('');

@@ -18,6 +18,8 @@ with sync_playwright() as p:
    pg.screenshot(path=str(evidence/f'{width}-{"interactive" if js else "noscript"}.png'))
    base=pg.locator('#reader' if js else '.paperDefault')
    assert base.is_visible()
+   broken=pg.evaluate("() => [...document.querySelectorAll('.paperShell a[href^=\"#\"]')].filter(a=>!document.getElementById(a.getAttribute('href').slice(1))).map(a=>a.getAttribute('href'))")
+   assert not broken,broken
    if not js:
     assert pg.locator('.paperRail a[href="#integration"]').is_visible() and pg.locator('.paperRail a[href="#review"]').is_visible()
    pg.locator('#release-trigger' if js else '.paperRail .versionTrigger').click()
@@ -36,6 +38,50 @@ with sync_playwright() as p:
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(key,width,js,'overflow')
     cnt=where.locator('[data-column]').count();fields+=cnt
     assert cnt==sum(len(schema['tables'][t]['fields']) for t in schema['spreads'].get(key,[])),(key,cnt)
+    # Compare user-facing content across both projections for every actual route.
+    paper=pg.locator('[id="'+key+'"]')
+    if js:
+     for dynamic,static in [('#revBody','.paperRuleBody'),('#notes','.notes'),('#transcript','.paperText ol')]:
+      left=pg.locator(dynamic).text_content().strip()
+      right=paper.locator(static).text_content().strip()
+      if dynamic=='#notes':right=right.removeprefix('读图要点')
+      assert left==right,(key,dynamic,left[:80],right[:80])
+     expected=pg.locator('#choiceBody').text_content().strip()
+     got=paper.locator('.paperChoices ul').text_content().strip() if paper.locator('.paperChoices').count() else ''
+     assert got==expected,(key,'choice parity')
+     for dynamic,static in [('#related','.paperRelated'),('#localGuide','.paperInterfaces'),('#localRefs','.paperChecks')]:
+      def urls(region,sel):return sorted(a.get_attribute('href') for a in region.locator(sel+' a[href]').all())
+      assert urls(pg,dynamic)==urls(paper,static),(key,dynamic,'link parity')
+     if width==1440:
+      count=len(s.get('nodes',s['rows']))
+      for observation in range(count):
+       kind='node' if '/er' in key else 'step';hit=pg.locator('#graph [data-'+kind+'="'+str(observation)+'"]').first
+       assert hit.count(),(key,kind,observation)
+       hit.dispatch_event('click')
+       assert pg.locator('#focusInfo').text_content()==paper.locator('[data-observation="'+str(observation)+'"]').text_content(),(key,'inspector parity',observation)
+    else:
+     # Check the independent source data, not just equality of two renderers.
+     assert where.locator('.paperRules').is_visible() and where.locator('.paperRuleBody').is_visible()
+     def check_strings(selector,strings):
+      page_text=where.locator(selector).inner_text()
+      for v in strings:
+       if isinstance(v,str) and v: assert v in page_text,(key,selector,v)
+     check_strings('.paperRuleBody',[v for r in s.get('review',[]) for v in r] if '/er' not in key else [v for name,fs,detail in s['nodes'] for v in [name,*fs,detail]])
+     check_strings('.notes',[v for r in s.get('notes',[]) for v in r])
+     if s.get('choices'):check_strings('.paperChoices',[v for r in s['choices'] for v in r])
+     if '/er' in key and width<=850:
+      where.locator('.paperComplete summary').click()
+      assert where.locator('.paperComplete svg').is_visible()
+      assert where.locator('.paperComplete svg [data-node]').count()==len(s['nodes'])
+      assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(key,'complete diagram overflow')
+      where.locator('.paperComplete summary').click()
+     where.locator('.paperText summary').click()
+     assert where.locator('.paperText ol').is_visible()
+     where.locator('.paperObservations summary').click()
+     assert where.locator('.paperObservation:visible').count()==len(s.get('nodes',s['rows']))
+     check_strings('.paperObservations',[s['hints'][v] for v in s.get('hints',{})]+[s['bands'][v] for v in s.get('bands',{}) if v not in s.get('hints',{})])
+     if key in ('orders/lanes','messages/sequence/4') and width==1440:
+      where.locator('.paperRules').scroll_into_view_if_needed();pg.screenshot(path=str(evidence/('rules-'+key.replace('/','-')+'.png')))
     if js:
      pg.locator('#readText').click();assert pg.locator('#transcript').is_visible()
      pg.locator('#plotMode').click();assert figure.is_visible()
@@ -50,8 +96,19 @@ with sync_playwright() as p:
     pg.goto(target+'#integration/'+g['id']);region=pg.locator('#guidePage' if js else '.paperPage:target')
     assert region.is_visible() and region.locator('h1').inner_text()==g['title'],(g['id'],width,js)
     assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(g['id'],width,js,'overflow')
+   if not js:
+    for key,s in scenes:
+     if key.count('/')==1:
+      pg.goto(target+'#'+key+'/1')
+      assert pg.locator('[id="'+key+'"]').is_visible(),(key,'alias')
    pg.goto(target+'#review');assert pg.locator('#reviewPage' if js else '.paperPage:target').is_visible()
-   pg.goto(target+'#integration');link=pg.locator(('#guidePage' if js else '.paperPage:target')+' a[href="#integration/enterprise-detail"]').last;link.click();assert pg.url.endswith('#integration/enterprise-detail')
+   pg.goto(target+'#integration')
+   if not js:
+    assert pg.locator('.paperPage:target .gBoundary').is_visible()
+    assert pg.locator('.paperPage:target .taskCard').count()==37
+    pg.locator('.paperPage:target .gJourneys summary').click()
+    assert pg.locator('.paperPage:target .gJourneys nav').count()==4
+   link=pg.locator(('#guidePage' if js else '.paperPage:target')+' a[href="#integration/enterprise-detail"]').last;link.click();assert pg.url.endswith('#integration/enterprise-detail')
    if js:
     pg.go_back();assert pg.url.endswith('#integration');pg.locator('#g-query').fill('发票');assert pg.locator('#guideResults a').count()>0
    assert not online and not errors,(online,errors)
