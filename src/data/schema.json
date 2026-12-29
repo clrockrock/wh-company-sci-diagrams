@@ -1,0 +1,1437 @@
+{
+  "revision": "51122e59999d45d93b7b081fab6422d53dece451",
+  "tables": {
+    "inbox_message": {
+      "label": "站内信正文",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "producer",
+          "label": "事件生产方",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "scope_id",
+          "label": "业务范围",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "producer_event_id",
+          "label": "上游事件编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "event_type",
+          "label": "事件类型",
+          "declaration": "VARCHAR(48) NOT NULL"
+        },
+        {
+          "name": "notice_kind",
+          "label": "通知类别",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "sender_kind",
+          "label": "发件方类型",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "sender_id",
+          "label": "发件标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "sender_display_name",
+          "label": "发件显示名",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "template_key",
+          "label": "模板编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "template_version",
+          "label": "模板版本",
+          "declaration": "INT NOT NULL"
+        },
+        {
+          "name": "request_hash",
+          "label": "请求摘要",
+          "declaration": "CHAR(64) NOT NULL"
+        },
+        {
+          "name": "title",
+          "label": "标题",
+          "declaration": "VARCHAR(128) NOT NULL"
+        },
+        {
+          "name": "rich_content",
+          "label": "富文本内容",
+          "declaration": "TEXT NOT NULL"
+        },
+        {
+          "name": "business_type",
+          "label": "业务类型",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "business_id",
+          "label": "业务对象编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "action_code",
+          "label": "动作代码",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_inbox_message_event": [
+          "producer",
+          "event_type",
+          "producer_event_id",
+          "notice_kind"
+        ],
+        "uq_inbox_message_identity": [
+          "producer",
+          "producer_event_id",
+          "notice_kind"
+        ]
+      },
+      "indexes": {
+        "idx_inbox_message_scope": [
+          "scope_id",
+          "created_at",
+          "id"
+        ]
+      },
+      "references": {}
+    },
+    "inbox_recipient": {
+      "label": "个人收件记录",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "message_id",
+          "label": "站内信编号",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "recipient_realm",
+          "label": "收件身份域",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "recipient_account_id",
+          "label": "收件账户",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "recipient_scope_id",
+          "label": "收件范围",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "inbox_type",
+          "label": "站内信类型",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "required_perm_code",
+          "label": "所需权限",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "received_at",
+          "label": "收到时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "read_at",
+          "label": "阅读时间",
+          "declaration": "DATETIME(3) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_inbox_recipient_message_recipient": [
+          "message_id",
+          "recipient_realm",
+          "recipient_account_id",
+          "recipient_scope_id",
+          "inbox_type"
+        ]
+      },
+      "indexes": {
+        "idx_inbox_recipient_inbox": [
+          "recipient_realm",
+          "recipient_account_id",
+          "inbox_type",
+          "received_at",
+          "id"
+        ],
+        "idx_inbox_recipient_authz": [
+          "recipient_realm",
+          "recipient_account_id",
+          "inbox_type",
+          "required_perm_code",
+          "recipient_scope_id",
+          "received_at",
+          "id"
+        ]
+      },
+      "references": {
+        "message_id": {
+          "table": "inbox_message",
+          "column": "id",
+          "constraint": "fk_inbox_recipient_message"
+        }
+      }
+    },
+    "order_outbox_event": {
+      "label": "业务事件",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "event_id",
+          "label": "事件标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "event_type",
+          "label": "事件类型",
+          "declaration": "VARCHAR(48) NOT NULL"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "business_key",
+          "label": "业务去重键",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "schema_version",
+          "label": "结构版本",
+          "declaration": "INT NOT NULL"
+        },
+        {
+          "name": "payload",
+          "label": "事件载荷",
+          "declaration": "TEXT NOT NULL"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_order_outbox_event_id": [
+          "event_id"
+        ],
+        "uq_order_outbox_event_type_key": [
+          "event_type",
+          "business_key"
+        ]
+      },
+      "indexes": {
+        "idx_order_outbox_event_order": [
+          "order_id",
+          "created_at",
+          "id"
+        ]
+      },
+      "references": {}
+    },
+    "order_outbox_delivery": {
+      "label": "目的地投递",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "event_id",
+          "label": "事件标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "destination_code",
+          "label": "交付目的地",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "status",
+          "label": "记录状态",
+          "declaration": "VARCHAR(24) NOT NULL"
+        },
+        {
+          "name": "attempt_count",
+          "label": "本轮尝试次数",
+          "declaration": "INT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "total_attempt_count",
+          "label": "累计尝试次数",
+          "declaration": "INT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "next_attempt_at",
+          "label": "下次重试时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "claim_version",
+          "label": "占用版本",
+          "declaration": "BIGINT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "lease_until",
+          "label": "占用到期时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "last_error_code",
+          "label": "最近错误码",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "delivered_at",
+          "label": "送达时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "replayed_by",
+          "label": "重投操作人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "replayed_at",
+          "label": "重投时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "closed_at",
+          "label": "关闭时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "closed_by",
+          "label": "关闭人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "closed_reason",
+          "label": "关闭原因",
+          "declaration": "VARCHAR(255) NULL"
+        },
+        {
+          "name": "last_attempt_result",
+          "label": "最近尝试结果",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "last_attempt_at",
+          "label": "最近尝试时间",
+          "declaration": "DATETIME(3) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_order_outbox_delivery_event_dest": [
+          "event_id",
+          "destination_code"
+        ]
+      },
+      "indexes": {
+        "idx_order_outbox_delivery_scan": [
+          "status",
+          "next_attempt_at",
+          "id"
+        ],
+        "idx_order_outbox_delivery_lease": [
+          "status",
+          "lease_until",
+          "id"
+        ]
+      },
+      "references": {
+        "event_id": {
+          "table": "order_outbox_event",
+          "column": "event_id",
+          "constraint": "fk_order_outbox_delivery_event"
+        }
+      }
+    },
+    "biz_order": {
+      "label": "交易订单",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "order_no",
+          "label": "业务订单号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "enterprise_id",
+          "label": "所属企业",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "buyer_id",
+          "label": "购买人",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "caller_id",
+          "label": "调用方",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "checkout_request_no",
+          "label": "结算请求号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "request_hash",
+          "label": "请求摘要",
+          "declaration": "CHAR(64) NOT NULL"
+        },
+        {
+          "name": "checkout_snapshot_id",
+          "label": "结算快照",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "source_type",
+          "label": "来源类型",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "source_business_id",
+          "label": "来源业务标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "cultivation_ref",
+          "label": "培育关联号",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "cultivation_role",
+          "label": "培育订单角色",
+          "declaration": "VARCHAR(16) NULL"
+        },
+        {
+          "name": "cultivation_primary_ref",
+          "label": "唯一主单关联键（生成列）",
+          "declaration": "VARCHAR(64) GENERATED ALWAYS AS (CASE WHEN cultivation_role = 'PRIMARY' THEN cultivation_ref ELSE NULL END) STORED"
+        },
+        {
+          "name": "legal_entity_id",
+          "label": "法人主体",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "currency",
+          "label": "币种",
+          "declaration": "VARCHAR(8) NOT NULL"
+        },
+        {
+          "name": "total_fen",
+          "label": "总金额（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "status",
+          "label": "记录状态",
+          "declaration": "VARCHAR(24) NOT NULL"
+        },
+        {
+          "name": "expires_at",
+          "label": "截止时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "version",
+          "label": "并发版本",
+          "declaration": "BIGINT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "updated_at",
+          "label": "更新时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "invoice_receiver_user_id",
+          "label": "收票人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "primary_receipt_id",
+          "label": "主实收记录",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "paid_at",
+          "label": "到账时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "closed_at",
+          "label": "关闭时间",
+          "declaration": "DATETIME(3) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_biz_order_order_no": [
+          "order_no"
+        ],
+        "uq_biz_order_checkout": [
+          "caller_id",
+          "checkout_request_no"
+        ],
+        "uq_biz_order_cultivation_primary": [
+          "enterprise_id",
+          "cultivation_primary_ref"
+        ]
+      },
+      "indexes": {
+        "idx_biz_order_enterprise": [
+          "enterprise_id",
+          "created_at",
+          "id"
+        ],
+        "idx_biz_order_expiry": [
+          "status",
+          "expires_at",
+          "id"
+        ],
+        "idx_biz_order_cultivation": [
+          "enterprise_id",
+          "cultivation_ref",
+          "created_at",
+          "id"
+        ]
+      },
+      "references": {}
+    },
+    "biz_order_item": {
+      "label": "商品明细",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "sub_order_no",
+          "label": "子单编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "line_id",
+          "label": "结算明细编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "sku_id",
+          "label": "商品规格编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "display_name_snapshot",
+          "label": "展示名称快照",
+          "declaration": "VARCHAR(255) NOT NULL"
+        },
+        {
+          "name": "quantity",
+          "label": "数量",
+          "declaration": "INT NOT NULL"
+        },
+        {
+          "name": "unit_price_fen",
+          "label": "单价（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "line_amount_fen",
+          "label": "明细金额（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "item_source_biz_id",
+          "label": "明细来源业务",
+          "declaration": "VARCHAR(64) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_biz_order_item_sub_no": [
+          "sub_order_no"
+        ],
+        "uq_biz_order_item_line": [
+          "order_id",
+          "line_id"
+        ]
+      },
+      "indexes": {},
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_biz_order_item_order"
+        }
+      }
+    },
+    "order_attachment_version": {
+      "label": "附件版本",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "attachment_no",
+          "label": "附件业务号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "enterprise_id",
+          "label": "所属企业",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "owner_type",
+          "label": "归属对象类型",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "owner_id",
+          "label": "归属对象编号",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "version_no",
+          "label": "文件版本",
+          "declaration": "INT NULL"
+        },
+        {
+          "name": "storage_key",
+          "label": "私有对象存储键",
+          "declaration": "VARCHAR(255) NOT NULL"
+        },
+        {
+          "name": "media_type",
+          "label": "媒体类型",
+          "declaration": "VARCHAR(128) NOT NULL"
+        },
+        {
+          "name": "size_bytes",
+          "label": "文件字节数",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "content_hash",
+          "label": "内容摘要",
+          "declaration": "CHAR(64) NOT NULL"
+        },
+        {
+          "name": "status",
+          "label": "记录状态",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "uploader_id",
+          "label": "上传者",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "uploader_realm",
+          "label": "上传身份域",
+          "declaration": "VARCHAR(16) NOT NULL DEFAULT 'ENTERPRISE'"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "revoked_by",
+          "label": "撤回人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "revoked_at",
+          "label": "撤回时间",
+          "declaration": "DATETIME(3) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_order_attachment_no": [
+          "attachment_no"
+        ],
+        "uq_order_attachment_owner_version": [
+          "owner_type",
+          "owner_id",
+          "version_no"
+        ]
+      },
+      "indexes": {
+        "idx_order_attachment_order": [
+          "enterprise_id",
+          "order_id",
+          "status",
+          "id"
+        ],
+        "idx_order_attachment_reclaim": [
+          "status",
+          "created_at",
+          "id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_order_attachment_order"
+        }
+      }
+    },
+    "payment_attempt": {
+      "label": "线上支付尝试",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "channel",
+          "label": "支付渠道",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "merchant_account_id",
+          "label": "商户账户",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "out_trade_no",
+          "label": "渠道商户单号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "expected_currency",
+          "label": "预期币种",
+          "declaration": "VARCHAR(8) NOT NULL"
+        },
+        {
+          "name": "expected_total_fen",
+          "label": "预期金额（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "time_expire",
+          "label": "渠道有效截止时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "state",
+          "label": "业务状态",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "next_probe_at",
+          "label": "下次查单时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "version",
+          "label": "并发版本",
+          "declaration": "BIGINT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "channel_tx_ref",
+          "label": "渠道流水",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "observed_success_at",
+          "label": "渠道成功观测时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "last_probe_code",
+          "label": "最近查单结果",
+          "declaration": "VARCHAR(32) NULL"
+        },
+        {
+          "name": "code_url",
+          "label": "渠道二维码地址",
+          "declaration": "VARCHAR(512) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_payment_attempt_out_trade": [
+          "channel",
+          "merchant_account_id",
+          "out_trade_no"
+        ]
+      },
+      "indexes": {
+        "idx_payment_attempt_order": [
+          "order_id",
+          "state"
+        ],
+        "idx_payment_attempt_probe": [
+          "state",
+          "next_probe_at",
+          "id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_payment_attempt_order"
+        }
+      }
+    },
+    "payment_receipt": {
+      "label": "实收记录",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "channel",
+          "label": "支付渠道",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "identity_scope",
+          "label": "身份域",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "external_receipt_key",
+          "label": "外部实收唯一键",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "currency",
+          "label": "币种",
+          "declaration": "VARCHAR(8) NOT NULL"
+        },
+        {
+          "name": "receipt_amount_fen",
+          "label": "实收金额（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "payer_total_fen",
+          "label": "付款人实付（分）",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "occurred_at",
+          "label": "发生时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "observed_at",
+          "label": "记录观测时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "source_kind",
+          "label": "来源类别",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "disposition",
+          "label": "实收处置结果",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "attempt_id",
+          "label": "支付尝试",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "evidence_ref",
+          "label": "证据引用",
+          "declaration": "VARCHAR(128) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_payment_receipt_key": [
+          "channel",
+          "identity_scope",
+          "external_receipt_key"
+        ]
+      },
+      "indexes": {
+        "idx_payment_receipt_order": [
+          "order_id",
+          "observed_at",
+          "id"
+        ],
+        "idx_payment_receipt_attempt": [
+          "attempt_id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_payment_receipt_order"
+        },
+        "attempt_id": {
+          "table": "payment_attempt",
+          "column": "id",
+          "constraint": "fk_payment_receipt_attempt"
+        }
+      }
+    },
+    "offline_receipt": {
+      "label": "线下回单",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "submission_no",
+          "label": "回单提交编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "submitter_id",
+          "label": "提交人",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "submitted_at",
+          "label": "提交时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "state",
+          "label": "业务状态",
+          "declaration": "VARCHAR(24) NOT NULL"
+        },
+        {
+          "name": "attachment_id",
+          "label": "附件标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "reviewer_id",
+          "label": "复核人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "reviewed_at",
+          "label": "复核时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "reject_reason",
+          "label": "驳回原因",
+          "declaration": "VARCHAR(255) NULL"
+        },
+        {
+          "name": "matched_receipt_id",
+          "label": "匹配的实收记录",
+          "declaration": "BIGINT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_offline_receipt_submission": [
+          "order_id",
+          "submission_no"
+        ]
+      },
+      "indexes": {
+        "idx_offline_receipt_order": [
+          "order_id",
+          "state"
+        ],
+        "idx_offline_receipt_review": [
+          "state",
+          "submitted_at",
+          "id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_offline_receipt_order"
+        },
+        "attachment_id": {
+          "table": "order_attachment_version",
+          "column": "id",
+          "constraint": "fk_offline_receipt_attachment"
+        },
+        "matched_receipt_id": {
+          "table": "payment_receipt",
+          "column": "id",
+          "constraint": "fk_offline_receipt_receipt"
+        }
+      }
+    },
+    "payment_recon_case": {
+      "label": "异常核对记录",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "case_no",
+          "label": "异常单号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "case_type",
+          "label": "异常类型",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "case_scope_key",
+          "label": "异常归属键",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "status",
+          "label": "记录状态",
+          "declaration": "VARCHAR(24) NOT NULL"
+        },
+        {
+          "name": "opened_at",
+          "label": "异常开启时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "attempt_id",
+          "label": "支付尝试",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "receipt_id",
+          "label": "实收记录",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "verified_evidence_ref",
+          "label": "已核验证据",
+          "declaration": "VARCHAR(128) NULL"
+        },
+        {
+          "name": "assignee_id",
+          "label": "经办人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "resolved_by",
+          "label": "处置人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "resolved_at",
+          "label": "处置完成时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "reason",
+          "label": "原因说明",
+          "declaration": "VARCHAR(255) NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_payment_recon_case_no": [
+          "case_no"
+        ],
+        "uq_payment_recon_scope": [
+          "case_type",
+          "case_scope_key"
+        ]
+      },
+      "indexes": {
+        "idx_payment_recon_status": [
+          "status",
+          "opened_at",
+          "id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_payment_recon_order"
+        },
+        "attempt_id": {
+          "table": "payment_attempt",
+          "column": "id",
+          "constraint": "fk_payment_recon_attempt"
+        },
+        "receipt_id": {
+          "table": "payment_receipt",
+          "column": "id",
+          "constraint": "fk_payment_recon_receipt"
+        }
+      }
+    },
+    "order_invoice": {
+      "label": "发票申请",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "invoice_no",
+          "label": "发票业务号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "order_id",
+          "label": "关联订单标识",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "enterprise_id",
+          "label": "所属企业",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "applicant_id",
+          "label": "申请人",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "requested_amount_fen",
+          "label": "申请金额（分）",
+          "declaration": "BIGINT NOT NULL"
+        },
+        {
+          "name": "status",
+          "label": "记录状态",
+          "declaration": "VARCHAR(24) NOT NULL"
+        },
+        {
+          "name": "created_at",
+          "label": "创建时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "version",
+          "label": "并发版本",
+          "declaration": "BIGINT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "issued_by",
+          "label": "开具人",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "issued_at",
+          "label": "开具时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "active_attachment_id",
+          "label": "当前有效附件",
+          "declaration": "BIGINT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {
+        "uq_order_invoice_no": [
+          "invoice_no"
+        ],
+        "uq_order_invoice_order": [
+          "order_id"
+        ]
+      },
+      "indexes": {
+        "idx_order_invoice_enterprise": [
+          "enterprise_id",
+          "created_at",
+          "id"
+        ]
+      },
+      "references": {
+        "order_id": {
+          "table": "biz_order",
+          "column": "id",
+          "constraint": "fk_order_invoice_order"
+        },
+        "active_attachment_id": {
+          "table": "order_attachment_version",
+          "column": "id",
+          "constraint": "fk_order_invoice_attachment"
+        }
+      }
+    },
+    "biz_audit_log": {
+      "label": "业务审计日志",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "BIGINT NOT NULL AUTO_INCREMENT"
+        },
+        {
+          "name": "action",
+          "label": "审计动作",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "target_type",
+          "label": "目标类型",
+          "declaration": "VARCHAR(32) NOT NULL"
+        },
+        {
+          "name": "target_id",
+          "label": "目标编号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "actor_type",
+          "label": "操作者类型",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "actor_id",
+          "label": "操作者标识",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "enterprise_id",
+          "label": "所属企业",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "outcome",
+          "label": "处理结果",
+          "declaration": "VARCHAR(16) NOT NULL"
+        },
+        {
+          "name": "correlation_id",
+          "label": "关联追踪号",
+          "declaration": "VARCHAR(64) NOT NULL"
+        },
+        {
+          "name": "occurred_at",
+          "label": "发生时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        },
+        {
+          "name": "reason_code",
+          "label": "原因代码",
+          "declaration": "VARCHAR(64) NULL"
+        },
+        {
+          "name": "before_state",
+          "label": "变更前状态",
+          "declaration": "TEXT NULL"
+        },
+        {
+          "name": "after_state",
+          "label": "变更后状态",
+          "declaration": "TEXT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {},
+      "indexes": {
+        "idx_biz_audit_target": [
+          "target_type",
+          "target_id",
+          "occurred_at",
+          "id"
+        ],
+        "idx_biz_audit_enterprise": [
+          "enterprise_id",
+          "occurred_at",
+          "id"
+        ]
+      },
+      "references": {}
+    },
+    "order_close_scan_cursor": {
+      "label": "关单巡检游标",
+      "fields": [
+        {
+          "name": "id",
+          "label": "主键编号",
+          "declaration": "TINYINT NOT NULL"
+        },
+        {
+          "name": "last_expires_at",
+          "label": "游标截止时间",
+          "declaration": "DATETIME(3) NULL"
+        },
+        {
+          "name": "last_order_id",
+          "label": "上次扫描订单",
+          "declaration": "BIGINT NULL"
+        },
+        {
+          "name": "version",
+          "label": "并发版本",
+          "declaration": "BIGINT NOT NULL DEFAULT 0"
+        },
+        {
+          "name": "updated_at",
+          "label": "更新时间",
+          "declaration": "DATETIME(3) NOT NULL"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": {},
+      "indexes": {},
+      "references": {}
+    }
+  },
+  "spreads": {
+    "orders/er": [
+      "biz_order",
+      "biz_order_item",
+      "order_invoice",
+      "order_attachment_version"
+    ],
+    "orders/er/2": [
+      "biz_audit_log",
+      "order_close_scan_cursor"
+    ],
+    "payments/er": [
+      "payment_attempt",
+      "payment_receipt"
+    ],
+    "payments/er/2": [
+      "offline_receipt"
+    ],
+    "payments/er/3": [
+      "payment_recon_case"
+    ],
+    "messages/er": [
+      "order_outbox_event",
+      "order_outbox_delivery",
+      "inbox_message",
+      "inbox_recipient"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {makeEdition} from './static-edition.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const read=f=>readFileSync(path.join(root,f),'utf8');
+const put=(f,v)=>writeFileSync(path.join(root,f),v);
+const data=k=>JSON.parse(read('src/data/'+k+'.json'));
+const js=k=>read('src/'+k+'.js');
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// A content string cannot close either embedded script element.
+const enc=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+const atlas=Object.fromEntries(['orders','payments','messages'].map(k=>[k,data(k)]));
+const guides=data('integration'),schema=data('schema'),releases=data('releases'),version=releases[0].version;
+const log=releases.map(({commit,version:v,date,changes})=>'<section class="versionEntry"><h3>'+esc(v?'v'+v:'历史发布 · '+commit)+'<time datetime="'+esc(date)+'">'+esc(date)+'</time></h3><ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>').join('');
+const parts=['runtime/basics','render/primitives','runtime/folio','render/illustration','render/sequence','render/topology','render/lanes-and-flow','render/schema','render/figure-notes','runtime/selection','runtime/checks','@guides','runtime/integration','runtime/navigation','runtime/version'];
+const files=parts.filter(k=>!['runtime/folio','@guides','runtime/navigation','runtime/version'].includes(k));
+const app=parts.map(f=>f==='@guides'?'const GUIDES='+enc(guides)+';\n':js(f)).join('\n');
+const values={CSS:['base','layout','reference','editions'].map(f=>read('src/styles/'+f+'.css')).join('\n'),ATLAS:'const ATLAS='+enc(atlas)+', SCHEMA='+enc(schema)+';',APP:app,VERSION:esc(version),LOG:log,PAPER:makeEdition({atlas,guides,schema,version,read,files,log})};
+const html=read('src/document.html').replace(/{{(CSS|ATLAS|APP|VERSION|LOG|PAPER)}}/g,(_,k)=>values[k]);
+mkdirSync(path.join(root,'dist'),{recursive:true});
+put('index.html',html);put('dist/交易架构图册.html',html);

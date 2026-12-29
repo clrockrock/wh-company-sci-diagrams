@@ -1,0 +1,3142 @@
+[
+  {
+    "id": "trusted-checkout",
+    "module": "orders",
+    "role": "业务上游",
+    "title": "新建订单并取得 orderNo",
+    "method": "服务间 POST",
+    "path": "/internal/orders/checkouts",
+    "summary": "由已授权业务上游服务提交已确认价格，订单服务返回本次业务订单号。成功结果中取 value.orderNo；前端已有订单从自己有权列表取订单号，不直接调用内部建单接口。",
+    "request": [
+      [
+        "callerId, enterpriseId, buyerId",
+        "必填 string",
+        "已授权调用方、所属企业、有效购买人；由业务环境映射"
+      ],
+      [
+        "checkoutRequestNo, checkoutSnapshotId",
+        "必填 string",
+        "幂等请求号、结算快照编号"
+      ],
+      [
+        "sourceType, sourceBusinessId",
+        "必填 string",
+        "获准的MALL / ASSESSMENT / HOSTING及源业务编号"
+      ],
+      [
+        "legalEntityId, currency",
+        "必填 string",
+        "匹配环境的结算主体，币种CNY"
+      ],
+      [
+        "lines",
+        "必填 array，1–100行",
+        "每行必有 string: lineId、skuId、displayName、itemSourceBizId；quantity为正整数，unitPriceFen为非负整数分。lineId单内唯一，行小计求和且整单>0"
+      ],
+      [
+        "clientTotalFen",
+        "可省 int",
+        "如传，须等于系统按各行计算的整单总分"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "可选、成对 string",
+        "仅已授权测评来源可传；PRIMARY / ADDON。普通单省略二者"
+      ]
+    ],
+    "response": [
+      [
+        "success / value.orderNo",
+        "boolean / string",
+        "上游确认结算成功，再取订单服务生成的业务订单号。已有单从授权列表 items[].orderNo 取；金额来自服务器确认价。"
+      ],
+      [
+        "orderNo, status",
+        "string",
+        "订单号；PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "totalFen, currency",
+        "int / string",
+        "含全部明细的订单总额，整数分；CNY"
+      ],
+      [
+        "expiresAtMillis, paidAtMillis, closedAtMillis",
+        "int / int|null / int|null",
+        "Unix毫秒；未支付或未关闭相应时间为空"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "string|null",
+        "仅测评培育订单有值；不是项目ID"
+      ],
+      [
+        "items",
+        "array",
+        "明细字段含 lineId、subOrderNo、skuId、quantity、unitPriceFen、lineAmountFen、itemSourceBizId"
+      ]
+    ],
+    "rules": [
+      [
+        "结果包装",
+        "服务间结果{success,httpStatus,errorCode,message,value}，按success判断。BFF成功才是直接返回业务对象。"
+      ],
+      [
+        "幂等与隔离",
+        "同callerId和checkoutRequestNo下，价格、数量、商品或业务归属等交易字段变化会触发409 CHECKOUT_CONFLICT。仅改变合法的displayName或明细排列会返回原单（不会改写原明细）；自身无效的请求会先被拒绝，如clientTotalFen不等于行合计返回400。同企业同培育号再次建项目类单可返回409 CULTIVATION_PRIMARY_EXISTS。"
+      ],
+      [
+        "读回",
+        "授权调用方以callerId、enterpriseId、orderNo（必填字符串）经受控查询读回OrderView。不接受匿名查询。"
+      ],
+      [
+        "规范结算摘要",
+        "对身份、价格、币种、订单来源、成对关联、成交行等完整字段无歧义核对；展示名和行顺序不改变原成交快照。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成入参；须替换成联调环境分配的标识",
+        "{\n  \"callerId\": \"DEMO-CALLER\",\n  \"enterpriseId\": \"DEMO-ENT\",\n  \"buyerId\": \"DEMO-BUYER\",\n  \"checkoutRequestNo\": \"DEMO-REQ-01\",\n  \"sourceType\": \"ASSESSMENT\",\n  \"sourceBusinessId\": \"DEMO-ASSESS-01\",\n  \"cultivationRef\": \"DEMO.GROUP.1\",\n  \"cultivationRole\": \"ADDON\",\n  \"legalEntityId\": \"DEMO-LEGAL\",\n  \"currency\": \"CNY\",\n  \"checkoutSnapshotId\": \"DEMO-SNAP-01\",\n  \"clientTotalFen\": 12500,\n  \"lines\": [\n    {\n      \"lineId\": \"L1\",\n      \"skuId\": \"DEMO-SKU\",\n      \"displayName\": \"演示服务\",\n      \"quantity\": 1,\n      \"unitPriceFen\": 12500,\n      \"itemSourceBizId\": \"DEMO-LINE-BIZ\"\n    }\n  ]\n}"
+      ],
+      [
+        "成功结果节选（合成）",
+        "{\n  \"success\": true,\n  \"value\": {\n    \"orderNo\": \"DEMO-ORDER-1\",\n    \"status\": \"PENDING\",\n    \"totalFen\": 12500,\n    \"currency\": \"CNY\"\n  }\n}"
+      ]
+    ],
+    "test": [
+      [
+        "同请求刷新显示名或交换两行顺序；另在改单价时同步更新合计后重发",
+        "前者回放原订单及原明细；后者409 CHECKOUT_CONFLICT；均不产生第二单。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/1"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "经授权的业务调用方，可代表本次来源与企业结算；购买人为该企业的有效成员。"
+      ],
+      [
+        "开始条件",
+        "有确认价格及结算快照，已生成独立的checkoutRequestNo，已核对来源与整单金额。"
+      ]
+    ],
+    "guideLinks": [
+      "enterprise-orders",
+      "enterprise-detail",
+      "payment-overview"
+    ]
+  },
+  {
+    "id": "enterprise-orders",
+    "module": "orders",
+    "role": "企业端",
+    "title": "从授权订单列表取得 orderNo",
+    "method": "GET",
+    "path": "/api/orders",
+    "summary": "从有权列表 items[].orderNo 取得订单号；再读取本单详情、恢复付款尝试。不是渠道商户支付单号。",
+    "request": [
+      [
+        "page",
+        "query · 可选 int",
+        "从1开始，默认1，最大100000"
+      ],
+      [
+        "pageSize",
+        "query · 可选 int",
+        "默认20，1–100"
+      ],
+      [
+        "status",
+        "query · 可选 string",
+        "PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "cultivationRef",
+        "query · 可选 string",
+        "同企业培育号精确匹配；1–64 字符，仅字母数字或 _ . : -，不自动去空格"
+      ]
+    ],
+    "response": [
+      [
+        "items",
+        "array",
+        "仅已授权、当前筛选命中的记录"
+      ],
+      [
+        "page, pageSize, total, totalPages",
+        "int",
+        "实际页码、页大小、授权记录总数、总页数"
+      ],
+      [
+        "hasNext, hasPrevious, nextPage",
+        "bool / bool / int|null",
+        "无下一页时nextPage为null"
+      ],
+      [
+        "items[].orderNo, status, totalFen, currency",
+        "string / string / int / string",
+        "另含企业、来源、购买人以及可选培育号/角色、支付/关单时间，不带items明细"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ],
+      [
+        "范围",
+        "权限过滤先于分页和计数；未知参数、超界/空值400。页码超界于实际总页数时items为空。"
+      ]
+    ],
+    "samples": [
+      [
+        "只读查询",
+        "/api/orders?page=1&pageSize=20&status=PENDING"
+      ],
+      [
+        "业务号示意（合成）",
+        "{\n  \"items\": [\n    {\n      \"orderNo\": \"DEMO-ORDER-1\",\n      \"status\": \"PENDING\"\n    }\n  ]\n}"
+      ]
+    ],
+    "test": [
+      [
+        "按未获授权企业或关联过滤",
+        "不得获得越权订单或其计数。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端；按购买人或指定收票人及当前权限过滤，不允许查询其他企业。"
+      ],
+      [
+        "开始条件",
+        "以当前企业身份登录；不要求预先知道订单号。"
+      ]
+    ],
+    "guideLinks": [
+      "enterprise-detail",
+      "payment-current"
+    ]
+  },
+  {
+    "id": "enterprise-detail",
+    "module": "orders",
+    "role": "企业端",
+    "title": "读取单张订单及明细",
+    "method": "GET",
+    "path": "/api/orders/{orderNo}",
+    "summary": "只读取已落库的业务订单状态和明细；不查线上渠道，也不尝试重新发码。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo, status",
+        "string",
+        "订单号；PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "totalFen, currency",
+        "int / string",
+        "含全部明细的订单总额，整数分；CNY"
+      ],
+      [
+        "expiresAtMillis, paidAtMillis, closedAtMillis",
+        "int / int|null / int|null",
+        "Unix毫秒；未支付或未关闭相应时间为空"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "string|null",
+        "仅测评培育订单有值；不是项目ID"
+      ],
+      [
+        "items",
+        "array",
+        "明细字段含 lineId、subOrderNo、skuId、quantity、unitPriceFen、lineAmountFen、itemSourceBizId"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ],
+      [
+        "访问",
+        "企业端购买人或指定收票人还须当前对象权限；运营财务须有该企业及订单的办理权限。无权或不存在不应据此探知他人订单。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "/api/orders/DEMO-ORDER-1"
+      ]
+    ],
+    "test": [
+      [
+        "先有权限、再撤权",
+        "再次取详情不能取得之前缓存的授权。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，具备该订单当前对象权限的购买人或指定收票人。"
+      ],
+      [
+        "开始条件",
+        "已有可见列表或受控交付返回的orderNo。"
+      ]
+    ],
+    "guideLinks": [
+      "trusted-checkout",
+      "enterprise-orders",
+      "payment-current",
+      "offline-stage"
+    ]
+  },
+  {
+    "id": "finance-orders",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "按可见范围查询订单",
+    "method": "GET",
+    "path": "/api/ops/orders",
+    "summary": "先取到自己有权查看的订单，再按订单号进入详情。",
+    "request": [
+      [
+        "page",
+        "query · 可选 int",
+        "从1开始，默认1，最大100000"
+      ],
+      [
+        "pageSize",
+        "query · 可选 int",
+        "默认20，1–100"
+      ],
+      [
+        "status",
+        "query · 可选 string",
+        "PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "cultivationRef",
+        "query · 可选 string",
+        "同企业培育号精确匹配；1–64 字符，仅字母数字或 _ . : -，不自动去空格"
+      ],
+      [
+        "enterpriseId",
+        "query · 可选 string",
+        "只能缩小已授权企业范围；1–64字符"
+      ]
+    ],
+    "response": [
+      [
+        "items",
+        "array",
+        "仅已授权、当前筛选命中的记录"
+      ],
+      [
+        "page, pageSize, total, totalPages",
+        "int",
+        "实际页码、页大小、授权记录总数、总页数"
+      ],
+      [
+        "hasNext, hasPrevious, nextPage",
+        "bool / bool / int|null",
+        "无下一页时nextPage为null"
+      ],
+      [
+        "items[].orderNo, status, totalFen, currency",
+        "string / string / int / string",
+        "另含企业、来源、购买人以及可选培育号/角色、支付/关单时间，不带items明细"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ],
+      [
+        "范围",
+        "权限过滤先于分页和计数；未知参数、超界/空值400。页码超界于实际总页数时items为空。"
+      ]
+    ],
+    "samples": [
+      [
+        "只读查询",
+        "/api/ops/orders?page=1&pageSize=20&status=PENDING"
+      ]
+    ],
+    "test": [
+      [
+        "按未获授权企业或关联过滤",
+        "不得获得越权订单或其计数。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已配置可办理的企业范围；不要求预先知道订单号。"
+      ]
+    ]
+  },
+  {
+    "id": "finance-detail",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "读取单张订单及明细",
+    "method": "GET",
+    "path": "/api/ops/orders/{orderNo}",
+    "summary": "读取已落库的订单状态与行明细，不发起微信查单。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo, status",
+        "string",
+        "订单号；PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "totalFen, currency",
+        "int / string",
+        "含全部明细的订单总额，整数分；CNY"
+      ],
+      [
+        "expiresAtMillis, paidAtMillis, closedAtMillis",
+        "int / int|null / int|null",
+        "Unix毫秒；未支付或未关闭相应时间为空"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "string|null",
+        "仅测评培育订单有值；不是项目ID"
+      ],
+      [
+        "items",
+        "array",
+        "明细字段含 lineId、subOrderNo、skuId、quantity、unitPriceFen、lineAmountFen、itemSourceBizId"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ],
+      [
+        "访问",
+        "企业端购买人或指定收票人还须当前对象权限；运营财务须有该企业及订单的办理权限。无权或不存在不应据此探知他人订单。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "/api/ops/orders/DEMO-ORDER-1"
+      ]
+    ],
+    "test": [
+      [
+        "先有权限、再撤权",
+        "再次取详情不能取得之前缓存的授权。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已有本财务可办理范围的orderNo。"
+      ]
+    ]
+  },
+  {
+    "id": "payment-overview",
+    "module": "payments",
+    "role": "企业端与产品研发",
+    "title": "统一线上支付对接总览（已实现）",
+    "summary": "统一线上付款业务入口已实现。当前渠道能力：微信 Native 可用；支付宝只明确返回不可用，不能宣称支付宝上线。银行转账、凭证提交与财务核验继续使用独立线下流程。",
+    "method": "对接流程",
+    "path": "先取 orderNo → 读当前动作 → 发起 / 扫码 / 刷新",
+    "request": [
+      [
+        "1 · POST /api/orders/{orderNo}/payment-attempts",
+        "发起或复用",
+        "请求仅 channel=WECHAT；已有未决尝试不能新增第二笔。"
+      ],
+      [
+        "2 · GET /api/orders/{orderNo}/payment-attempts/current",
+        "恢复，推荐作为付款页面第一步",
+        "只读取得原 attemptId、订单状态和下一步动作。"
+      ],
+      [
+        "3 · POST /api/orders/{orderNo}/payment-attempts/{attemptId}/refresh",
+        "按原尝试查证",
+        "不传渠道商户或金额；由服务器使用已绑定原交易身份。"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo / attemptId",
+        "string / string|null",
+        "业务订单号以及系统稳定支付尝试编号。未有尝试时 attemptId 可为空；优先使用字符串 attemptId 刷新，不能用渠道交易号替代。"
+      ],
+      [
+        "orderStatus / nextAction",
+        "enum / enum",
+        "orderStatus 为业务订单状态。下一步动作 START / SCAN / REFRESH / PAID / CLOSED / UNAVAILABLE，前端按动作显示与办理。"
+      ],
+      [
+        "channel / state",
+        "string|null / string|null",
+        "实际线上渠道及本次尝试状态；ALIPAY 不可用。尝试成功并非业务订单已经核销。"
+      ],
+      [
+        "expectedTotalFen / expectedCurrency / timeExpireMillis",
+        "integer / string / integer|null",
+        "整单应付金额（整数分）、币种与本次支付有效期；没有尝试时可能为空。"
+      ],
+      [
+        "codeUrl",
+        "string|null",
+        "仅当 nextAction=SCAN 且二维码内容有效时返回；不是付款成功证明，不是图片。"
+      ]
+    ],
+    "samples": [],
+    "rules": [
+      [
+        "身份与重复支付",
+        "一张订单只允许一个未结束线上付款尝试，不以二维码过期或渠道失联直接认定终止。"
+      ],
+      [
+        "渠道回调独立",
+        "微信渠道通知依官方协议独立验签及确认；不会被浏览器用于模拟成功。未来支付宝需独立渠道接入和联调，当前不可用。"
+      ],
+      [
+        "结算与履约",
+        "首次真实合规实收才核销业务订单并登记到账事件；重复通知、迟到或第二笔实收不重复核销、履约。"
+      ],
+      [
+        "线下隔离",
+        "BANK 为真实银行收款核验方式。上传凭证并非已经收款，也不通过线上二维码入口。"
+      ],
+      [
+        "异常真实收款",
+        "订单出现需人工核对的真实异常款，受支持的统一付款入口返回 UNAVAILABLE 且不提供二维码，不新建尝试；未开通渠道仍按渠道拒绝，后台继续查证原交易。"
+      ]
+    ],
+    "test": [
+      [
+        "按当前动作操作",
+        "恢复原尝试、有效码才显示、未知继续核验、真实支付或正式关闭才显示结果。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/1",
+      "#payments/sequence/3",
+      "#payments/lanes/1",
+      "#payments/er"
+    ],
+    "guideLinks": [
+      "trusted-checkout",
+      "enterprise-orders",
+      "payment-current",
+      "payment-start",
+      "payment-refresh",
+      "wechat-notification",
+      "offline-stage"
+    ]
+  },
+  {
+    "id": "payment-current",
+    "module": "payments",
+    "role": "企业端",
+    "title": "恢复当前付款尝试与下一步动作",
+    "summary": "已实现只读恢复入口。先恢复当前状态，而不是每次点击支付重新下单。返回直接的 PaymentAttemptView；没有尝试时 attemptId 可为空但仍有订单状态及下一步动作。已存在尝试优先返回未结束尝试，否则返回最后一次尝试。",
+    "method": "GET",
+    "path": "/api/orders/{orderNo}/payment-attempts/current",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "页面重登、刷新、首次发码失败或响应丢失时，仅需要已经取得的业务订单号；不需要渠道支付单号。"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo / attemptId",
+        "string / string|null",
+        "业务订单号以及系统稳定支付尝试编号。未有尝试时 attemptId 可为空；优先使用字符串 attemptId 刷新，不能用渠道交易号替代。"
+      ],
+      [
+        "orderStatus / nextAction",
+        "enum / enum",
+        "orderStatus 为业务订单状态。下一步动作 START / SCAN / REFRESH / PAID / CLOSED / UNAVAILABLE，前端按动作显示与办理。"
+      ],
+      [
+        "channel / state",
+        "string|null / string|null",
+        "实际线上渠道及本次尝试状态；ALIPAY 不可用。尝试成功并非业务订单已经核销。"
+      ],
+      [
+        "expectedTotalFen / expectedCurrency / timeExpireMillis",
+        "integer / string / integer|null",
+        "整单应付金额（整数分）、币种与本次支付有效期；没有尝试时可能为空。"
+      ],
+      [
+        "codeUrl",
+        "string|null",
+        "仅当 nextAction=SCAN 且二维码内容有效时返回；不是付款成功证明，不是图片。"
+      ]
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已有企业端登录会话及当前订单办理权限。"
+      ]
+    ],
+    "samples": [
+      [
+        "首次打开，无尝试（合成响应节选）",
+        "{\n  \"orderNo\": \"DEMO-ORDER-1\",\n  \"attemptId\": null,\n  \"orderStatus\": \"PENDING\",\n  \"nextAction\": \"START\",\n  \"codeUrl\": null\n}"
+      ],
+      [
+        "找回原未明确结果的尝试（合成响应节选）",
+        "{\n  \"orderNo\": \"DEMO-ORDER-1\",\n  \"attemptId\": \"1024\",\n  \"channel\": \"WECHAT\",\n  \"orderStatus\": \"PENDING\",\n  \"state\": \"SEND_UNCERTAIN\",\n  \"nextAction\": \"REFRESH\",\n  \"codeUrl\": null\n}"
+      ]
+    ],
+    "rules": [
+      [
+        "START",
+        "订单当前仍允许新发起且无未结束线上尝试。仅此时可请求统一发起；选择已开通渠道，不能据此推定支付宝可用。"
+      ],
+      [
+        "SCAN",
+        "仅订单和尝试仍有效、状态 QR_READY、渠道与原商户仍可用且扫码内容已保存；展示返回的原码。"
+      ],
+      [
+        "REFRESH",
+        "已有未决尝试、二维码过期、关闭中或需继续查证时，使用原 attemptId 刷新；不要调用 start 另开码。"
+      ],
+      [
+        "PAID / CLOSED",
+        "仅真实业务订单已支付或已关闭才返回对应动作。迟到／异常实收使尝试成功但订单未 PAID 时不返回 PAID。"
+      ],
+      [
+        "UNAVAILABLE",
+        "旧商户或当前渠道不可用、异常成功或订单不具备新付款条件；隐藏二维码并提示暂不可办理。旧商户可恢复配置后继续同一尝试。"
+      ],
+      [
+        "只读与信息保护",
+        "不调用支付渠道，不新建尝试。PAID/CLOSED/CLOSING、过期、不确定、渠道或原商户不可用均不提供可扫码内容。过期待付不伪装已关闭。"
+      ],
+      [
+        "异常真实收款",
+        "订单出现需人工核对的真实异常款，受支持的统一付款入口返回 UNAVAILABLE 且不提供二维码，不新建尝试；未开通渠道仍按渠道拒绝，后台继续查证原交易。"
+      ]
+    ],
+    "test": [
+      [
+        "首次发码的 HTTP 响应丢失；重新加载页面",
+        "只读恢复原 attemptId、nextAction 与安全扫码内容；不存在双发码。"
+      ],
+      [
+        "旧商户不可路由、二维码过期或订单关闭",
+        "返回正确动作，codeUrl=null；不调用渠道。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/1",
+      "#payments/er"
+    ],
+    "guideLinks": [
+      "payment-start",
+      "payment-refresh",
+      "enterprise-detail",
+      "payment-overview"
+    ]
+  },
+  {
+    "id": "payment-start",
+    "module": "payments",
+    "role": "企业端",
+    "title": "统一线上付款：发起或复用尝试",
+    "summary": "已实现统一线上业务入口。当前仅微信 Native 可用；支付宝不可用，线下银行收款独立。应先按订单号读取当前付款动作，允许发起才调用。",
+    "method": "POST",
+    "path": "/api/orders/{orderNo}/payment-attempts",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "来自有权订单列表或上游结算成功返回的业务订单号。"
+      ],
+      [
+        "channel",
+        "JSON body · 必填 string",
+        "当前只可使用 WECHAT。不得添加金额、商户、成功标记等其他字段；不接受 BANK 作为线上渠道。"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo / attemptId",
+        "string / string|null",
+        "业务订单号以及系统稳定支付尝试编号。未有尝试时 attemptId 可为空；优先使用字符串 attemptId 刷新，不能用渠道交易号替代。"
+      ],
+      [
+        "orderStatus / nextAction",
+        "enum / enum",
+        "orderStatus 为业务订单状态。下一步动作 START / SCAN / REFRESH / PAID / CLOSED / UNAVAILABLE，前端按动作显示与办理。"
+      ],
+      [
+        "channel / state",
+        "string|null / string|null",
+        "实际线上渠道及本次尝试状态；ALIPAY 不可用。尝试成功并非业务订单已经核销。"
+      ],
+      [
+        "expectedTotalFen / expectedCurrency / timeExpireMillis",
+        "integer / string / integer|null",
+        "整单应付金额（整数分）、币种与本次支付有效期；没有尝试时可能为空。"
+      ],
+      [
+        "codeUrl",
+        "string|null",
+        "仅当 nextAction=SCAN 且二维码内容有效时返回；不是付款成功证明，不是图片。"
+      ]
+    ],
+    "prerequisites": [
+      [
+        "开始条件",
+        "已登录并有本单当前办理权限；先读当前支付尝试，根据 nextAction 决定。"
+      ]
+    ],
+    "samples": [
+      [
+        "请求 JSON（当前可用渠道）",
+        "{\n  \"channel\": \"WECHAT\"\n}"
+      ],
+      [
+        "可扫码响应节选（合成）",
+        "{\n  \"orderNo\": \"DEMO-ORDER-1\",\n  \"attemptId\": \"1024\",\n  \"orderStatus\": \"PENDING\",\n  \"channel\": \"WECHAT\",\n  \"state\": \"QR_READY\",\n  \"nextAction\": \"SCAN\",\n  \"expectedTotalFen\": 12500,\n  \"expectedCurrency\": \"CNY\",\n  \"timeExpireMillis\": 1800000000000,\n  \"codeUrl\": \"weixin://wxpay/bizpayurl?pr=DEMO_ONLY\"\n}"
+      ]
+    ],
+    "rules": [
+      [
+        "同一订单单活跃",
+        "同渠道未结束尝试幂等返回原身份与当前动作，不再新增尝试、不重发二维码；不同渠道存在未结束尝试时拒绝另发。只有旧尝试已证实终止且订单仍允许付款才可新发。"
+      ],
+      [
+        "已付、关闭中、关闭、失效或剩余有效期不足",
+        "拒绝新增付款尝试；超时或不确定不等于已关闭。当前尝试已绑定过期商户或渠道不可用时，不返回可扫码内容。"
+      ],
+      [
+        "请求失败",
+        "未知渠道或当前不可用渠道（包括 ALIPAY）：400 PAYMENT_CHANNEL_UNAVAILABLE；非法字段：400 INVALID_INPUT。首个渠道发码不确定可能返回 502 PAYMENT_CHANNEL_UNCERTAIN；此时先调用 current，不盲目重发。"
+      ],
+      [
+        "权限边界",
+        "金额、操作者、商户与有效期由服务端订单、当前身份和配置决定；不能由前端指定。"
+      ],
+      [
+        "异常真实收款",
+        "订单出现需人工核对的真实异常款，受支持的统一付款入口返回 UNAVAILABLE 且不提供二维码，不新建尝试；未开通渠道仍按渠道拒绝，后台继续查证原交易。"
+      ]
+    ],
+    "test": [
+      [
+        "并发双发、发送失败响应丢失或重启",
+        "同单只保留原尝试，按当前接口恢复真实下一步，不发第二码。"
+      ],
+      [
+        "不可用渠道",
+        "不新增尝试、不调用渠道。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/1",
+      "#payments/lanes/1",
+      "#payments/er"
+    ],
+    "guideLinks": [
+      "enterprise-orders",
+      "enterprise-detail",
+      "payment-current",
+      "payment-refresh",
+      "payment-overview"
+    ]
+  },
+  {
+    "id": "payment-refresh",
+    "module": "payments",
+    "role": "企业端",
+    "title": "按系统尝试编号刷新原交易",
+    "summary": "已实现统一刷新入口。读取原尝试绑定的渠道和商户来查证，返回最新状态与 nextAction。与读取订单详情、只读 current 作用不同；不再按渠道支付单号直接刷新。",
+    "method": "POST",
+    "path": "/api/orders/{orderNo}/payment-attempts/{attemptId}/refresh",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "当前所有权与权限检查使用的业务订单号。"
+      ],
+      [
+        "attemptId",
+        "path · 必填 string",
+        "取统一发起或 current 返回的系统尝试编号，正十进制字符串，不透传 outTradeNo。"
+      ],
+      [
+        "请求体",
+        "无需传入",
+        "不提供价格、渠道、商户号、成功状态或第三方交易信息。"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo / attemptId",
+        "string / string|null",
+        "业务订单号以及系统稳定支付尝试编号。未有尝试时 attemptId 可为空；优先使用字符串 attemptId 刷新，不能用渠道交易号替代。"
+      ],
+      [
+        "orderStatus / nextAction",
+        "enum / enum",
+        "orderStatus 为业务订单状态。下一步动作 START / SCAN / REFRESH / PAID / CLOSED / UNAVAILABLE，前端按动作显示与办理。"
+      ],
+      [
+        "channel / state",
+        "string|null / string|null",
+        "实际线上渠道及本次尝试状态；ALIPAY 不可用。尝试成功并非业务订单已经核销。"
+      ],
+      [
+        "expectedTotalFen / expectedCurrency / timeExpireMillis",
+        "integer / string / integer|null",
+        "整单应付金额（整数分）、币种与本次支付有效期；没有尝试时可能为空。"
+      ],
+      [
+        "codeUrl",
+        "string|null",
+        "仅当 nextAction=SCAN 且二维码内容有效时返回；不是付款成功证明，不是图片。"
+      ]
+    ],
+    "prerequisites": [
+      [
+        "开始条件",
+        "已取得当前订单的 attemptId；当前动作 REFRESH 时继续查证，不盲目创建新尝试。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求（合成编号）",
+        "POST /api/orders/DEMO-ORDER-1/payment-attempts/1024/refresh"
+      ]
+    ],
+    "rules": [
+      [
+        "合法身份",
+        "不存在、跨单或无权：404 ORDER_NOT_FOUND，不查询渠道；非法编号：400 INVALID_INPUT。"
+      ],
+      [
+        "不可用商户",
+        "已绑定商户与当前可用配置不符或渠道不可用：400 PAYMENT_CHANNEL_UNAVAILABLE，不查错渠道、不重新发码；后台安排退避。"
+      ],
+      [
+        "真实证据",
+        "查询证据必须匹配原渠道及商户的支付交易；身份无法证实时不记成功、不关单。真实成功还需要真实渠道流水和金额币种等核验。"
+      ],
+      [
+        "状态",
+        "真实订单状态独立于尝试；只有真实 PAID 才显示业务已付。若结果不确定仍按原尝试查证。"
+      ],
+      [
+        "异常真实收款",
+        "订单出现需人工核对的真实异常款，受支持的统一付款入口返回 UNAVAILABLE 且不提供二维码，不新建尝试；未开通渠道仍按渠道拒绝，后台继续查证原交易。"
+      ]
+    ],
+    "test": [
+      [
+        "同一笔真实成功并发由回调与查单到达",
+        "只登记一次实收和到账事件。"
+      ],
+      [
+        "跨单、旧商户、身份不符、未知、过期",
+        "不串单、不误判成功、不误关、不盲目重发。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/3",
+      "#payments/sequence/6"
+    ],
+    "guideLinks": [
+      "payment-current",
+      "payment-start",
+      "payment-overview",
+      "enterprise-detail"
+    ]
+  },
+  {
+    "id": "wechat-notification",
+    "module": "payments",
+    "role": "微信支付渠道",
+    "title": "接收微信渠道通知",
+    "method": "POST",
+    "path": "/api/payments/wechat/callback",
+    "summary": "微信支付平台专属回调（现有）；统一业务付款入口不改变渠道本身的通知协议。渠道独立签名验证，不是浏览器或运营标记成功接口。",
+    "request": [
+      [
+        "微信支付通知",
+        "必填、由微信提交",
+        "原始通知体、加密交易资源及标准通知签名头由微信提供；不会给前端配置凭据，也不在浏览器构造通知。"
+      ]
+    ],
+    "response": [
+      [
+        "成功",
+        "HTTP 200",
+        "接口成功带实收处理结果；不等候下游履约或站内信送达"
+      ],
+      [
+        "失败",
+        "HTTP 4xx / 5xx",
+        "返回{code:\"FAIL\",message:\"…\"}；未核准通知不构成实收"
+      ]
+    ],
+    "rules": [
+      [
+        "核验",
+        "微信成功证据、商户／应用、尝试所属订单、币种匹配、实际正金额和到账时间须有效。与应收金额一致才符合正常核销金额条件；可信正金额错额仍保留异常真款。同一渠道真实流水保持幂等。"
+      ],
+      [
+        "边界",
+        "负责人确认本地支付调通；已有Native下单/查询/关单及回调入口的联调记录，不把它说成已上线或已独立复验真实成功回调。"
+      ],
+      [
+        "金额口径",
+        "微信以渠道订单总额（amount.total）与订单应付额核对，不以扣除优惠后的个人实付额判为少付。"
+      ],
+      [
+        "证据与异常款",
+        "微信验签、交易身份、币种匹配、真实正金额与到账时间必须成立。可信正金额错额保留实收及异常，不核销、不发首笔到账事件；币种／身份错误或缺证不记实收，不自行退款。"
+      ]
+    ],
+    "samples": [],
+    "test": [
+      [
+        "在授权联调环境完成一笔支付",
+        "采用渠道真实通知/主动查单回读；网页端不可伪造成功。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "仅已配置的微信支付通知来源；不使用业务员、企业或财务登录身份。"
+      ],
+      [
+        "开始条件",
+        "由微信发送有效签名的原始通知；接入环境由授权方配置。"
+      ]
+    ],
+    "guideLinks": [
+      "payment-overview",
+      "payment-current",
+      "payment-refresh",
+      "product-paid-event"
+    ]
+  },
+  {
+    "id": "offline-stage",
+    "module": "payments",
+    "role": "企业端",
+    "title": "暂存本单的转账凭证",
+    "method": "POST",
+    "path": "/api/orders/attachments",
+    "summary": "企业实际转账后，由有本单回单权限的经办人选择文件上传；暂存本身不核销。",
+    "request": [
+      [
+        "orderNo",
+        "body · 必填 string",
+        "本张订单号"
+      ],
+      [
+        "mediaType",
+        "body · 必填 string",
+        "须与真实文件吻合"
+      ],
+      [
+        "sizeBytes, content",
+        "body · 必填 int / base64 string",
+        "原件字节数>0；JSON传文件的Base64字符串，不用multipart"
+      ],
+      [
+        "ownerType, contentHash",
+        "body · 可省 string",
+        "用途由角色和接口限定；若传校验值须与实际字节一致"
+      ]
+    ],
+    "response": [
+      [
+        "id, attachmentNo, status",
+        "int / string / string",
+        "暂存回执；下一步使用id作attachmentId，刚上传为STAGED"
+      ],
+      [
+        "mediaType, sizeBytes, contentHash",
+        "string / int / string",
+        "类型、原始文件字节数和校验值。不要把响应中的内部存储信息用作链接"
+      ]
+    ],
+    "rules": [
+      [
+        "资料",
+        "回单只接受合法PDF、PNG、JPEG；用途可省，若传须OFFLINE_RECEIPT。上传使用真实文件，受环境大小限制。"
+      ],
+      [
+        "归属",
+        "须待支付、未过受理截止；暂存归当前企业/订单/上传人。同一附件不能给其他人/其他订单用。"
+      ],
+      [
+        "暂存成功才可绑定",
+        "真实文件经类型、大小和字节校验，私有保存成功并再次核验订单与身份后才返回 STAGED。失败或不确定的上传不能绑定；已绑定或已撤回的历史票件不由暂存清理删除。"
+      ]
+    ],
+    "samples": [
+      [
+        "从浏览器真实选择测试文件后组装JSON",
+        "const file = document.querySelector(\"input[type=file]\").files[0];\nconst reader = new FileReader();\nconst dataUrl = await new Promise((ok, fail) => { reader.onload = () => ok(reader.result); reader.onerror = fail; reader.readAsDataURL(file); });\nconst body = {mediaType:file.type,sizeBytes:file.size,content:dataUrl.split(\",\")[1]};\nconst receiptBody = {...body, orderNo:\"DEMO-ORDER-1\"};"
+      ]
+    ],
+    "test": [
+      [
+        "暂存后不提交",
+        "不增加订单实收，不生成到账通知。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，拥有该订单当前线下回单权限的企业经办人。"
+      ],
+      [
+        "开始条件",
+        "持有可受理订单号，已选择该订单对应的真实凭证文件。"
+      ]
+    ]
+  },
+  {
+    "id": "offline-submit",
+    "module": "payments",
+    "role": "企业端",
+    "title": "提交待财务核验的回单",
+    "method": "POST",
+    "path": "/api/orders/{orderNo}/offline-receipts",
+    "summary": "使用自己刚上传的暂存ID，产生待核回单。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "submissionNo",
+        "body · 必填 string",
+        "本次提交业务编号；重试保持不变"
+      ],
+      [
+        "attachmentId",
+        "body · 必填 int",
+        "同单、同企业、当前上传人本人的暂存凭证"
+      ]
+    ],
+    "response": [
+      [
+        "id, orderNo, state",
+        "int / string / string",
+        "回单ID、订单号、状态PENDING / APPROVED / REJECTED / REVIEWED_ANOMALY"
+      ],
+      [
+        "submissionNo, submittedAtMillis, attachmentId",
+        "string / int / int|null",
+        "本次提交号、受理毫秒、可见的凭证标识"
+      ],
+      [
+        "matchedReceiptId, reviewerId, reviewedAtMillis, rejectReason",
+        "int|null / string|null / int|null / string|null",
+        "匹配实收、办理人与审查结果；未办理可能为空"
+      ]
+    ],
+    "rules": [
+      [
+        "幂等",
+        "同单同提交号同资料返原回单；换附件等冲突。只允许一张待核回单，过期拒绝新提交，既有合法重放不产生第二张。"
+      ],
+      [
+        "通知",
+        "提交成功回单PENDING，异步通知有权财务；不是付款成功，不传submitterId或submittedAtMillis。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求体",
+        "{\n  \"submissionNo\": \"DEMO-SUB-01\",\n  \"attachmentId\": 301\n}"
+      ]
+    ],
+    "test": [
+      [
+        "同一提交连续点击两次",
+        "只生成一张待核回单及一次通知事件。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/4"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，拥有该订单当前线下回单权限的企业经办人。"
+      ],
+      [
+        "开始条件",
+        "已暂存该订单的回单凭证，取得自己的attachmentId，并为本次提交分配submissionNo。"
+      ]
+    ]
+  },
+  {
+    "id": "enterprise-receipt-download",
+    "module": "payments",
+    "role": "企业端",
+    "title": "受控读取线下凭证",
+    "method": "GET",
+    "path": "/api/orders/{orderNo}/offline-receipt-attachments/{attachmentId}/download",
+    "summary": "JSON返回授权文件内容，客户端解码；不能把附件ID拼成公开直链。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "attachmentId",
+        "path · 必填 int",
+        "使用该次授权查询给出的附件ID"
+      ]
+    ],
+    "response": [
+      [
+        "content",
+        "base64 string",
+        "JSON中的文件字节，不是对象存储URL，也不是直接返回二进制流"
+      ],
+      [
+        "attachmentNo, ownerType, versionNo",
+        "string / string / int",
+        "当前授权返回的附件编号、用途、版本"
+      ],
+      [
+        "mediaType, sizeBytes, contentHash",
+        "string / int / string",
+        "按mediaType解码显示或保存，可核对大小与校验值"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "企业端仅当前有本单回单权的原上传人/提交人。"
+      ],
+      [
+        "附件",
+        "须与企业和订单匹配、用途为回单、已绑定；缺件/未授权不可下载。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/orders/DEMO-ORDER-1/offline-receipt-attachments/301/download"
+      ]
+    ],
+    "test": [
+      [
+        "另一企业/不同订单使用同一附件号",
+        "不得下载。"
+      ]
+    ],
+    "links": [
+      "#payments/er/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，拥有该订单当前线下回单权限的企业经办人。"
+      ],
+      [
+        "开始条件",
+        "持有同单已绑定回单的attachmentId，且本登录人是该件原上传人/提交人。"
+      ]
+    ]
+  },
+  {
+    "id": "finance-receipt-download",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "受控读取线下凭证",
+    "method": "GET",
+    "path": "/api/ops/orders/{orderNo}/offline-receipt-attachments/{attachmentId}/download",
+    "summary": "JSON返回授权文件内容，客户端解码；不能把附件ID拼成公开直链。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "attachmentId",
+        "path · 必填 int",
+        "使用该次授权查询给出的附件ID"
+      ]
+    ],
+    "response": [
+      [
+        "content",
+        "base64 string",
+        "JSON中的文件字节，不是对象存储URL，也不是直接返回二进制流"
+      ],
+      [
+        "attachmentNo, ownerType, versionNo",
+        "string / string / int",
+        "当前授权返回的附件编号、用途、版本"
+      ],
+      [
+        "mediaType, sizeBytes, contentHash",
+        "string / int / string",
+        "按mediaType解码显示或保存，可核对大小与校验值"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "当前具备企业范围与订单办理权限的财务。"
+      ],
+      [
+        "附件",
+        "须与企业和订单匹配、用途为回单、已绑定；缺件/未授权不可下载。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/ops/orders/DEMO-ORDER-1/offline-receipt-attachments/301/download"
+      ]
+    ],
+    "test": [
+      [
+        "另一企业/不同订单使用同一附件号",
+        "不得下载。"
+      ]
+    ],
+    "links": [
+      "#payments/er/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "从有权查看的回单取得同单已绑定的attachmentId。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-receipt-queue",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "从待核列表发现回单",
+    "method": "GET",
+    "path": "/api/ops/offline-receipts",
+    "summary": "不必知道订单号，从待办中取得orderNo、id和能读取的attachmentId。",
+    "request": [
+      [
+        "page",
+        "query · 可选 int",
+        "从1开始，默认1，最大100000"
+      ],
+      [
+        "pageSize",
+        "query · 可选 int",
+        "默认20，1–100"
+      ],
+      [
+        "enterpriseId",
+        "query · 可选 string",
+        "只能缩小已授权企业范围；1–64字符"
+      ],
+      [
+        "state",
+        "query · 可选 string",
+        "默认PENDING；可选PENDING / APPROVED / REJECTED / REVIEWED_ANOMALY"
+      ]
+    ],
+    "response": [
+      [
+        "items",
+        "array",
+        "仅已授权、当前筛选命中的记录"
+      ],
+      [
+        "page, pageSize, total, totalPages",
+        "int",
+        "实际页码、页大小、授权记录总数、总页数"
+      ],
+      [
+        "hasNext, hasPrevious, nextPage",
+        "bool / bool / int|null",
+        "无下一页时nextPage为null"
+      ],
+      [
+        "items[].id, orderNo, attachmentId, state",
+        "int / string / int|null / string",
+        "id用于核验路径，attachmentId用于读取凭证；二者不可混用"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/ops/offline-receipts?state=PENDING&page=1"
+      ]
+    ],
+    "test": [
+      [
+        "提交一张新回单",
+        "获准财务能从列表发现并办理；其他范围不返回。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/5"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "有财务待办查看权限；不需要预先知道回单号。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-receipt-review",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "核准、驳回或补证",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/offline-receipts/{receiptId}/review",
+    "summary": "财务人工核银行实收，不假定系统直连银行；四种结果互斥。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "receiptId",
+        "path · 必填 int",
+        "待办列表中该回单的id"
+      ],
+      [
+        "decision",
+        "body · 必填 string",
+        "APPROVE / REJECT"
+      ],
+      [
+        "rejectReason",
+        "REJECT必填 string",
+        "不超过255字符；留理由，通知获准原提交人"
+      ],
+      [
+        "externalReceiptKey",
+        "APPROVE必填 string",
+        "真实银行流水号（≤64字符）；服务端按订单法人映射可信收款账户，无需提交账户身份范围。"
+      ],
+      [
+        "bankAmountFen, currency, bankOccurredAtMillis",
+        "APPROVE必填 int / string / int",
+        "真实正金额(分)、实际币种、真实到账时间(Unix毫秒)"
+      ],
+      [
+        "evidenceRef",
+        "可省 string",
+        "可选受控业务证据引用，不粘贴私有链接"
+      ]
+    ],
+    "response": [
+      [
+        "id, orderNo, state",
+        "int / string / string",
+        "回单ID、订单号、状态PENDING / APPROVED / REJECTED / REVIEWED_ANOMALY"
+      ],
+      [
+        "submissionNo, submittedAtMillis, attachmentId",
+        "string / int / int|null",
+        "本次提交号、受理毫秒、可见的凭证标识"
+      ],
+      [
+        "matchedReceiptId, reviewerId, reviewedAtMillis, rejectReason",
+        "int|null / string|null / int|null / string|null",
+        "匹配实收、办理人与审查结果；未办理可能为空"
+      ]
+    ],
+    "rules": [
+      [
+        "核准",
+        "完整证据且足额、期限和状态合规→一次实收、一次正式核销。两种人工决定不代表只会有两种业务结果。"
+      ],
+      [
+        "422的两种结果",
+        "422 PAYMENT_EVIDENCE_INSUFFICIENT 不能判定未记账。待核回单缺银行证据时可仍为PENDING、未占流水；证据完整但属迟到、第二笔或状态异常时也可返回同码，此时实收已保留、回单为REVIEWED_ANOMALY。刷新待办并查同单异常台账：待补证才补证，已记异常转台账，勿仅凭错误码盲重试。"
+      ],
+      [
+        "真实异常与重放",
+        "真实银行错额／错币为422 PAYMENT_AMOUNT_MISMATCH：已保留原实收和异常，回单 REVIEWED_ANOMALY，不核销。迟到、第二笔等亦不重复核销。同一受控流水一致重放复用原处理结论；归属、金额、币种、到账时间冲突返回409 PAYMENT_DUPLICATE_FLOW。"
+      ],
+      [
+        "银行流水去重",
+        "流水按服务端可信收款账户范围与银行流水号区分；收款账户不能由提交人任意指定。缺少真实证据仍待核，不记虚假实收；真实异常款保留原账。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成核验体，仅用授权测试夹具",
+        "{\n  \"decision\": \"APPROVE\",\n  \"externalReceiptKey\": \"DEMO-FLOW-01\",\n  \"bankAmountFen\": 12500,\n  \"currency\": \"CNY\",\n  \"bankOccurredAtMillis\": 1800000000000\n}"
+      ],
+      [
+        "合成驳回体",
+        "{\n  \"decision\": \"REJECT\",\n  \"rejectReason\": \"演示：附件无法辨认\"\n}"
+      ]
+    ],
+    "test": [
+      [
+        "缺银行实收时间申请核准；补齐原流水再核准",
+        "第一次保留PENDING且无实收，第二次合规时只核销一次。"
+      ],
+      [
+        "分别用缺到账时间的回单、以及证据齐全但迟到的到账进行核验",
+        "两者可同返422 PAYMENT_EVIDENCE_INSUFFICIENT；前者仍待补证，后者已记录实收和异常，不重复核销。"
+      ],
+      [
+        "受信银行账户范围",
+        "同一服务端收款账户的同一真实银行流水不能支付另一订单；请求填写账户范围不能改变该行为。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/5"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已取得本单回单id。核准前核对真实流水、金额、币种及到账时间；驳回则准备明确理由。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-close",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "人工请求关闭订单",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/close",
+    "summary": "运营财务可依权限申请关单；后台到期维护另行触发，浏览器不要调用微信关单服务。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "请求体",
+        "无",
+        "无需提交“已关闭”状态"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo, status",
+        "string",
+        "订单号；PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "totalFen, currency",
+        "int / string",
+        "含全部明细的订单总额，整数分；CNY"
+      ],
+      [
+        "expiresAtMillis, paidAtMillis, closedAtMillis",
+        "int / int|null / int|null",
+        "Unix毫秒；未支付或未关闭相应时间为空"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "string|null",
+        "仅测评培育订单有值；不是项目ID"
+      ],
+      [
+        "items",
+        "array",
+        "明细字段含 lineId、subOrderNo、skuId、quantity、unitPriceFen、lineAmountFen、itemSourceBizId"
+      ]
+    ],
+    "rules": [
+      [
+        "放行",
+        "有待核回单不能关；已核销的订单不能改成关闭。必须确认尝试均已终结、无主实收且没有待核回单。"
+      ],
+      [
+        "竞态",
+        "核验中发现期限内有效首款可转PAID。未知不能自行标CLOSED；409 ORDER_NOT_CLOSABLE时读回订单并交待核。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "POST /api/ops/orders/DEMO-ORDER-1/close"
+      ]
+    ],
+    "test": [
+      [
+        "已有待核回单时请求关闭",
+        "不应变为CLOSED。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/6"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已有待处理的orderNo；能否真正关闭仍须服务端检查待核回单、实收与支付尝试。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-recon-queue",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "跨订单查询异常台账",
+    "method": "GET",
+    "path": "/api/ops/recon-cases",
+    "summary": "财务从异常列表取得caseNo；无匹配订单的异常不进入此跨单列表与计数。",
+    "request": [
+      [
+        "page",
+        "query · 可选 int",
+        "从1开始，默认1，最大100000"
+      ],
+      [
+        "pageSize",
+        "query · 可选 int",
+        "默认20，1–100"
+      ],
+      [
+        "enterpriseId",
+        "query · 可选 string",
+        "只能缩小已授权企业范围；1–64字符"
+      ],
+      [
+        "status",
+        "可选 query string",
+        "默认OPEN，可选OPEN / RESOLVED"
+      ]
+    ],
+    "response": [
+      [
+        "items",
+        "array",
+        "仅已授权、当前筛选命中的记录"
+      ],
+      [
+        "page, pageSize, total, totalPages",
+        "int",
+        "实际页码、页大小、授权记录总数、总页数"
+      ],
+      [
+        "hasNext, hasPrevious, nextPage",
+        "bool / bool / int|null",
+        "无下一页时nextPage为null"
+      ],
+      [
+        "items[].caseNo, caseType, status",
+        "string",
+        "异常编号、原因类型；OPEN / RESOLVED"
+      ],
+      [
+        "items[].orderNo, channel, receiptId, receiptAmountFen",
+        "可空 string / string / int / int",
+        "渠道有凭据时BANK或WECHAT，无实收线索时可为空"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/ops/recon-cases?status=OPEN"
+      ]
+    ],
+    "test": [
+      [
+        "一笔已经核实但迟到的款",
+        "归属已确认且有权限时应能找到；无相关实收时channel可以为null。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/7"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "有异常台账可见权限，不需要预先知道caseNo。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-order-recon",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "查询指定订单的异常记录",
+    "method": "GET",
+    "path": "/api/ops/orders/{orderNo}/recon-cases",
+    "summary": "本单异常查询返回数组，不是分页对象。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ]
+    ],
+    "response": [
+      [
+        "响应根",
+        "array",
+        "可为空，元素含caseNo、caseType、status、reason等"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/ops/orders/DEMO-ORDER-1/recon-cases"
+      ]
+    ],
+    "test": [
+      [
+        "已授权且没有处理案件的订单",
+        "应无异常记录。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/7"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已取得有权办理订单的orderNo。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-resolve",
+    "module": "payments",
+    "role": "运营财务",
+    "title": "处理异常但不改资金原账",
+    "method": "POST",
+    "path": "/api/ops/recon-cases/{caseNo}/resolve",
+    "summary": "财务完成线下核对后登记结论，无退款或改写原交易的含义。",
+    "request": [
+      [
+        "caseNo",
+        "path · 必填 string",
+        "列表返回的异常编号"
+      ],
+      [
+        "disposition, reason",
+        "body · 必填 string",
+        "处理决定与理由（非空；reason≤255字符）"
+      ],
+      [
+        "evidenceRef",
+        "可省 string",
+        "证据业务引用，如有再传"
+      ]
+    ],
+    "response": [
+      [
+        "caseNo, caseType, status",
+        "string",
+        "异常编号、原因类型；OPEN / RESOLVED"
+      ],
+      [
+        "orderNo, channel, receiptId, receiptAmountFen",
+        "可空 string / string / int / int",
+        "渠道有凭据时BANK或WECHAT，无实收线索时可为空"
+      ]
+    ],
+    "rules": [
+      [
+        "效果",
+        "OPEN→RESOLVED，不改变原记账/订单，不退款。重复处置不是再次收款。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求",
+        "{\n  \"disposition\": \"MANUAL_REVIEWED\",\n  \"reason\": \"演示：与测试银行凭据核对完成\"\n}"
+      ]
+    ],
+    "test": [
+      [
+        "处置后再查OPEN与RESOLVED",
+        "应从开放列表移出，原流水不改。"
+      ]
+    ],
+    "links": [
+      "#payments/sequence/7"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已有可处理异常的caseNo，已线下核实并准备处置结论。"
+      ]
+    ]
+  },
+  {
+    "id": "enterprise-invoice-apply",
+    "module": "orders",
+    "role": "企业端",
+    "title": "以整单应付金额申请发票",
+    "method": "POST",
+    "path": "/api/orders/{orderNo}/invoices",
+    "summary": "订单已付后，由仍有订单权限的购买人或被指定收票人申请；当前不支持部分开票。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "requestedAmountFen",
+        "body · 必填 int",
+        "等于已付订单总额，单位分；不要传操作者、发票抬头或银行卡资料"
+      ]
+    ],
+    "response": [
+      [
+        "invoiceNo, orderNo, status",
+        "string",
+        "本张申请编号和关联订单；写入视图为业务状态，待开票的内部状态为APPLIED"
+      ],
+      [
+        "requestedAmountFen, activeAttachmentId",
+        "int / int|null",
+        "申请金额以分计；未绑定或撤回当前件为空"
+      ]
+    ],
+    "rules": [
+      [
+        "重复申请",
+        "每单最多一份申请；同申请人同金额可返原申请，冲突请求不能创建第二份。"
+      ],
+      [
+        "状态",
+        "申请成功表示已受理，不代表票件已生成。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求体",
+        "{\n  \"requestedAmountFen\": 12500\n}"
+      ]
+    ],
+    "test": [
+      [
+        "未付订单或申请额不是整单金额",
+        "拒绝，无可下载的发票。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，具备该订单当前对象权限的购买人或指定收票人。"
+      ],
+      [
+        "开始条件",
+        "订单已支付，持有orderNo及全额申请金额。"
+      ]
+    ]
+  },
+  {
+    "id": "enterprise-current-invoice",
+    "module": "orders",
+    "role": "企业端",
+    "title": "查当前有效票件",
+    "method": "GET",
+    "path": "/api/orders/{orderNo}/invoice",
+    "summary": "按订单号查询，先看downloadable，再使用本次返回的activeAttachmentId。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ]
+    ],
+    "response": [
+      [
+        "status",
+        "string",
+        "NOT_APPLIED / PENDING_ISSUE / ISSUED / REVOKED"
+      ],
+      [
+        "downloadable",
+        "bool",
+        "为true且当前附件ID非空才显示下载动作；下载还会再次鉴权"
+      ],
+      [
+        "invoiceId, invoiceNo, activeAttachmentId",
+        "int|null / string|null / int|null",
+        "未申请时申请标识可能为空；无当前有效票件时附件ID为空"
+      ],
+      [
+        "requestedAmountFen, receiverUserId",
+        "int|null / string|null",
+        "如已有申请/指定收票人才有对应值"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ],
+      [
+        "结果",
+        "未申请与不存在/无权限不同：前者可以正常返回NOT_APPLIED，后者404。"
+      ]
+    ],
+    "samples": [
+      [
+        "可下载的成功结果节选",
+        "{\n  \"orderNo\": \"DEMO-ORDER-1\",\n  \"status\": \"ISSUED\",\n  \"invoiceNo\": \"DEMO-INV-1\",\n  \"activeAttachmentId\": 410,\n  \"downloadable\": true\n}"
+      ]
+    ],
+    "test": [
+      [
+        "财务换票后再查询",
+        "以新ID下载；原件不再是当前有效票。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/3"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，具备该订单当前对象权限的购买人或指定收票人。"
+      ],
+      [
+        "开始条件",
+        "已取得有权访问的orderNo，不要求已开票。"
+      ]
+    ]
+  },
+  {
+    "id": "enterprise-invoice-download",
+    "module": "orders",
+    "role": "企业端",
+    "title": "下载当前发票文件",
+    "method": "GET",
+    "path": "/api/orders/{orderNo}/invoices/{attachmentId}/download",
+    "summary": "查询后重新授权读取文件，不建议直接做浏览器超链接并期待服务器重定向。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "attachmentId",
+        "path · 必填 int",
+        "使用该次授权查询给出的附件ID"
+      ]
+    ],
+    "response": [
+      [
+        "content",
+        "base64 string",
+        "JSON中的文件字节，不是对象存储URL，也不是直接返回二进制流"
+      ],
+      [
+        "attachmentNo, ownerType, versionNo",
+        "string / string / int",
+        "当前授权返回的附件编号、用途、版本"
+      ],
+      [
+        "mediaType, sizeBytes, contentHash",
+        "string / int / string",
+        "按mediaType解码显示或保存，可核对大小与校验值"
+      ]
+    ],
+    "rules": [
+      [
+        "必须匹配",
+        "购买人或当前指定收票人有订单权限，附件属于同单同票、仍有效、未撤回及可取。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/orders/DEMO-ORDER-1/invoices/410/download"
+      ],
+      [
+        "前端解码JSON文件（result为成功响应）",
+        "const bytes = Uint8Array.from(atob(result.content), c => c.charCodeAt(0));\nconst blob = new Blob([bytes], {type: result.mediaType});"
+      ]
+    ],
+    "test": [
+      [
+        "撤权/换票后复用旧ID",
+        "不能下载历史文件。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/3"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录企业端，具备该订单当前对象权限的购买人或指定收票人。"
+      ],
+      [
+        "开始条件",
+        "已查询到本张订单当前可下载票件的activeAttachmentId。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-invoices-queue",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "查待开票及当前票件",
+    "method": "GET",
+    "path": "/api/ops/invoices",
+    "summary": "从财务待办取orderNo与invoiceNo，勿用附件ID代替发票编号。",
+    "request": [
+      [
+        "page",
+        "query · 可选 int",
+        "从1开始，默认1，最大100000"
+      ],
+      [
+        "pageSize",
+        "query · 可选 int",
+        "默认20，1–100"
+      ],
+      [
+        "enterpriseId",
+        "query · 可选 string",
+        "只能缩小已授权企业范围；1–64字符"
+      ],
+      [
+        "status",
+        "query · 可选 string",
+        "默认PENDING_ISSUE；亦可ISSUED / REVOKED"
+      ]
+    ],
+    "response": [
+      [
+        "items",
+        "array",
+        "仅已授权、当前筛选命中的记录"
+      ],
+      [
+        "page, pageSize, total, totalPages",
+        "int",
+        "实际页码、页大小、授权记录总数、总页数"
+      ],
+      [
+        "hasNext, hasPrevious, nextPage",
+        "bool / bool / int|null",
+        "无下一页时nextPage为null"
+      ],
+      [
+        "items[].orderNo, invoiceNo, status",
+        "string",
+        "业务订单号、申请编号、面向列表的状态"
+      ],
+      [
+        "items[].requestedAmountFen, activeAttachmentId",
+        "int / int|null",
+        "整单申请金额(分)、当前有效票件ID"
+      ]
+    ],
+    "rules": [
+      [
+        "身份",
+        "接入依赖服务器会话，不在请求中伪传身份或角色。无会话401，域不符403。"
+      ],
+      [
+        "异常",
+        "BFF按HTTP状态+{code,message}处理；身份依赖异常503不能当作业务空结果。"
+      ]
+    ],
+    "samples": [
+      [
+        "示例请求",
+        "GET /api/ops/invoices?status=PENDING_ISSUE"
+      ]
+    ],
+    "test": [
+      [
+        "已付但未申请",
+        "不会凭空产生一张开票待办。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "有财务开票办理权限；不需要预先知道发票编号。"
+      ]
+    ]
+  },
+  {
+    "id": "ops-invoice-receiver",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "指定有权收票人",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/invoice-receiver",
+    "summary": "订单须已付。收票人是本单仍有效的企业成员并具备对象权限，不靠同企业身份自动继承。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "receiverAccountId",
+        "body · 必填 string",
+        "当前具备该订单权限的账号，非空，最长64字符"
+      ]
+    ],
+    "response": [
+      [
+        "orderNo, status",
+        "string",
+        "订单号；PENDING / CLOSING / PAID / CLOSED"
+      ],
+      [
+        "totalFen, currency",
+        "int / string",
+        "含全部明细的订单总额，整数分；CNY"
+      ],
+      [
+        "expiresAtMillis, paidAtMillis, closedAtMillis",
+        "int / int|null / int|null",
+        "Unix毫秒；未支付或未关闭相应时间为空"
+      ],
+      [
+        "cultivationRef, cultivationRole",
+        "string|null",
+        "仅测评培育订单有值；不是项目ID"
+      ],
+      [
+        "items",
+        "array",
+        "明细字段含 lineId、subOrderNo、skuId、quantity、unitPriceFen、lineAmountFen、itemSourceBizId"
+      ],
+      [
+        "invoiceReceiverUserId",
+        "string|null",
+        "当前单据指定的收票人"
+      ]
+    ],
+    "rules": [
+      [
+        "边界",
+        "换人后旧收票人无其他有效身份时，不能凭旧链接获取发票。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求体",
+        "{\n  \"receiverAccountId\": \"DEMO-RECEIVER\"\n}"
+      ]
+    ],
+    "test": [
+      [
+        "指定无对应权限的账号",
+        "拒绝，原收票人不被扩大或替换。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/3"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "订单已支付，准备有效且有该订单权限的企业成员账号。"
+      ]
+    ]
+  },
+  {
+    "id": "finance-invoice-stage",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "暂存线下开具的正式票件",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/invoices/{invoiceNo}/attachments",
+    "summary": "财务在线下系统开票。本步骤上传自己的PDF得到暂存ID，下一步绑定后对方才可能下载。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "invoiceNo",
+        "path · 必填 string",
+        "来自当前已存在的发票申请，非附件编号"
+      ],
+      [
+        "mediaType",
+        "body · 必填 string",
+        "须与真实文件吻合"
+      ],
+      [
+        "sizeBytes, content",
+        "body · 必填 int / base64 string",
+        "原件字节数>0；JSON传文件的Base64字符串，不用multipart"
+      ],
+      [
+        "ownerType, contentHash",
+        "body · 可省 string",
+        "用途由角色和接口限定；若传校验值须与实际字节一致"
+      ]
+    ],
+    "response": [
+      [
+        "id, attachmentNo, status",
+        "int / string / string",
+        "暂存回执；下一步使用id作attachmentId，刚上传为STAGED"
+      ],
+      [
+        "mediaType, sizeBytes, contentHash",
+        "string / int / string",
+        "类型、原始文件字节数和校验值。不要把响应中的内部存储信息用作链接"
+      ]
+    ],
+    "rules": [
+      [
+        "约束",
+        "订单已支付、申请关联正确、仅合法application/pdf；ownerType可省，若传须为INVOICE。附件绑定须同订单同企业、当前运营办理人和用途。"
+      ],
+      [
+        "暂存成功才可绑定",
+        "真实文件经类型、大小和字节校验，私有保存成功并再次核验订单与身份后才返回 STAGED。失败或不确定的上传不能绑定；已绑定或已撤回的历史票件不由暂存清理删除。"
+      ]
+    ],
+    "samples": [
+      [
+        "选择真实测试PDF组装请求",
+        "const file = document.querySelector(\"input[type=file]\").files[0];\nconst reader = new FileReader();\nconst raw = await new Promise((ok, fail) => { reader.onload=()=>ok(reader.result); reader.onerror=fail; reader.readAsDataURL(file); });\nconst body = {mediaType:\"application/pdf\",sizeBytes:file.size,content:raw.split(\",\")[1]};"
+      ]
+    ],
+    "test": [
+      [
+        "只暂存不绑定",
+        "不会仅凭这一步让企业下载。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "订单已支付且已有对应发票申请，线下已取得正式PDF。"
+      ]
+    ]
+  },
+  {
+    "id": "finance-invoice-bind",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "绑定或更换当前有效票件",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/invoices/{invoiceNo}/upload",
+    "summary": "接口名是upload，但这里传已暂存的附件ID，不再传文件字节。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "invoiceNo",
+        "path · 必填 string",
+        "来自当前已存在的发票申请，非附件编号"
+      ],
+      [
+        "attachmentId",
+        "body · 必填 int",
+        "来自上一步财务自己的暂存附件ID"
+      ]
+    ],
+    "response": [
+      [
+        "invoiceNo, orderNo, status",
+        "string",
+        "本张申请编号和关联订单；写入视图为业务状态，待开票的内部状态为APPLIED"
+      ],
+      [
+        "requestedAmountFen, activeAttachmentId",
+        "int / int|null",
+        "申请金额以分计；未绑定或撤回当前件为空"
+      ]
+    ],
+    "rules": [
+      [
+        "效果",
+        "首次绑定→已开票；绑定新版本会撤回原有效票件。配合企业端查询下载，不采用永久文件链接。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求体",
+        "{\n  \"attachmentId\": 410\n}"
+      ]
+    ],
+    "test": [
+      [
+        "先绑定A，再暂存并绑定B",
+        "当前查询只返回B；A旧链接失效。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已取得同单发票申请编号和当前办理人上传的合法PDF附件ID。"
+      ]
+    ]
+  },
+  {
+    "id": "finance-invoice-revoke",
+    "module": "orders",
+    "role": "运营财务",
+    "title": "撤回已绑定票件",
+    "method": "POST",
+    "path": "/api/ops/orders/{orderNo}/invoices/{invoiceNo}/revoke",
+    "summary": "撤回票件访问，不代表税务红冲、退款或更改实收。",
+    "request": [
+      [
+        "orderNo",
+        "path · 必填 string",
+        "选中且有权查看的业务订单号"
+      ],
+      [
+        "invoiceNo",
+        "path · 必填 string",
+        "来自当前已存在的发票申请，非附件编号"
+      ],
+      [
+        "attachmentId",
+        "body · 必填 int",
+        "属于该单、该发票的附件ID"
+      ],
+      [
+        "reason",
+        "body · 必填 string",
+        "撤回理由，非空≤255字符"
+      ]
+    ],
+    "response": [
+      [
+        "invoiceNo, orderNo, status",
+        "string",
+        "本张申请编号和关联订单；写入视图为业务状态，待开票的内部状态为APPLIED"
+      ],
+      [
+        "requestedAmountFen, activeAttachmentId",
+        "int / int|null",
+        "申请金额以分计；未绑定或撤回当前件为空"
+      ]
+    ],
+    "rules": [
+      [
+        "效果",
+        "撤回当前有效票件会清空其有效关联；旧链接不能用，企业可查询REVOKED。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成请求体",
+        "{\n  \"attachmentId\": 410,\n  \"reason\": \"演示：需要更换票件\"\n}"
+      ]
+    ],
+    "test": [
+      [
+        "用已撤回附件ID下载",
+        "不可下载，不更改订单PAID。"
+      ]
+    ],
+    "links": [
+      "#orders/sequence/3"
+    ],
+    "prerequisites": [
+      [
+        "当前身份",
+        "已登录运营端，具有对应企业范围和订单办理权限的财务人员。"
+      ],
+      [
+        "开始条件",
+        "已取得本单发票申请及待撤回附件标识，准备撤回原因。"
+      ]
+    ]
+  },
+  {
+    "id": "product-paid-event",
+    "module": "messages",
+    "role": "商品接收方",
+    "title": "接收订单到账事件 OrderPaid.v1",
+    "summary": "真实首笔合规实收核销后才产生到账事件。商品方接到的是完整订单与商品行；扫码、凭证上传、第二笔实收或异常结案都不代替这次事件。",
+    "method": "EVENT",
+    "path": "ORDER_PAID · schemaVersion 1",
+    "request": [
+      [
+        "eventId",
+        "string · 必填",
+        "事件唯一标识。接收信封与载荷标识应相同；同一事件可收到多次。"
+      ],
+      [
+        "eventType / schemaVersion",
+        "string / integer · 必填",
+        "固定 ORDER_PAID / 1。OrderPaid.v1 为契约名，不是 eventType 的取值。"
+      ],
+      [
+        "orderNo / checkoutRequestNo",
+        "string · 必填",
+        "平台订单号 / 原结算请求号；不要当成两笔交易。"
+      ],
+      [
+        "enterpriseId / sourceType / sourceBusinessId",
+        "string · 必填",
+        "归属企业、结算来源、来源侧业务标识。"
+      ],
+      [
+        "orderAmountFen / currency",
+        "integer / string · 必填",
+        "整单应付金额，单位分；示例 CNY。正常事件中各行成交小计之和等于该值。"
+      ],
+      [
+        "paidAt",
+        "integer · 必填",
+        "订单确认支付所用的渠道实收时间，Unix 毫秒；不是消息投递时间。"
+      ],
+      [
+        "lines",
+        "非空数组 · 必填",
+        "每个商品行均保留，不因同一张支付订单而把多行只履约一次。"
+      ],
+      [
+        "lines[].lineId / subOrderNo",
+        "string · 每行必填",
+        "明细标识 / 子单号，定位具体履约行；不是培育关联中另一张独立订单。"
+      ],
+      [
+        "lines[].skuId / itemSourceBizId",
+        "string · 每行必填",
+        "商品SKU / 来源侧行项业务标识。"
+      ],
+      [
+        "lines[].quantity / lineAmountFen",
+        "integer · 每行必填",
+        "件数 / 整行成交小计（分）；小计不再乘数量。"
+      ],
+      [
+        "cultivationRef / cultivationRole",
+        "string · 可选成对",
+        "仅带培育关联的获准测评源：关联号及 PRIMARY 或 ADDON。普通单省略两键，不用 null；关联号不是项目号。"
+      ]
+    ],
+    "response": [
+      [
+        "商品接收确认",
+        "本地已验证／生产待对接",
+        "本地接收方先可靠保存原事件与明细再确认同一事件。确认缺失或错误都不视为送达；真实生产地址及授权参数由对接方确认。"
+      ]
+    ],
+    "samples": [
+      [
+        "完整合成事件 · 35元，两行20元和15元",
+        "{\n  \"eventId\": \"evt-order-paid-3500\",\n  \"eventType\": \"ORDER_PAID\",\n  \"schemaVersion\": 1,\n  \"orderNo\": \"O-3500-001\",\n  \"checkoutRequestNo\": \"CHK-3500-001\",\n  \"enterpriseId\": \"E1\",\n  \"sourceType\": \"MALL\",\n  \"sourceBusinessId\": \"SRC-3500-001\",\n  \"orderAmountFen\": 3500,\n  \"currency\": \"CNY\",\n  \"paidAt\": 1800000100000,\n  \"lines\": [\n    {\n      \"lineId\": \"L1\",\n      \"subOrderNo\": \"SO-3500-01\",\n      \"skuId\": \"SKU-MALL-A\",\n      \"itemSourceBizId\": \"ITEM-A\",\n      \"quantity\": 2,\n      \"lineAmountFen\": 2000\n    },\n    {\n      \"lineId\": \"L2\",\n      \"subOrderNo\": \"SO-3500-02\",\n      \"skuId\": \"SKU-MALL-B\",\n      \"itemSourceBizId\": \"ITEM-B\",\n      \"quantity\": 1,\n      \"lineAmountFen\": 1500\n    }\n  ]\n}"
+      ]
+    ],
+    "rules": [
+      [
+        "隐私边界",
+        "商品侧不含 buyerId；站内接收按需使用购买人身份。不要索取整份内部事件或广播给全体企业成员。"
+      ],
+      [
+        "接收实现建议",
+        "先可靠记录原事件和全部明细，再按 eventId＋子单号幂等处理、确认已接收；若第三方操作结果未知且不可幂等，先核实，不盲目补执行。"
+      ],
+      [
+        "联调边界",
+        "当前商品接收端为本地替身，已验证的是接口语义和夹具，不是生产商品回调、项目创建、履约完成或生产 SLA。"
+      ],
+      [
+        "本地可信回调",
+        "同一事件同内容（包括无意义JSON格式变化）重复收到只应用一次；内容冲突拒绝并保留首份原记录。真实商品履约仍在外部。"
+      ]
+    ],
+    "test": [
+      [
+        "同事件两次、两条商品行",
+        "应有两条不同子单的处理结果，每一行各处理一次，不是整个订单只执行一行，也不是四次履约。"
+      ],
+      [
+        "先办成再丢失确认",
+        "上游可以重送同一 eventId；接收方不再产生付款、发货或开项等副作用。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence",
+      "#orders/er/2",
+      "#payments/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "经双方约定接收到账通知的商品服务；企业或运营前端不消费此服务间事件。"
+      ],
+      [
+        "开始条件",
+        "订单交易已确认合规首笔实收并完成核销；本地联调中的接收端是模拟实现。"
+      ]
+    ]
+  },
+  {
+    "id": "delivery-and-recovery",
+    "module": "messages",
+    "role": "商品接收方 / 运营财务",
+    "title": "区分已到账、已送达和已读",
+    "summary": "订单合规到账时同事务登记事件及两个投递目标；提交后独立领取。已验证本地接收中断、同事件恢复与失败目标重投；不以商品接收代表生产履约。",
+    "method": "EVENT",
+    "path": "PRODUCT_CALLBACK / INBOX_NOTICE",
+    "request": [
+      [
+        "原事件＋目的地",
+        "独立处理键",
+        "一个到账事件对应两条独立投递；回单提交、驳回各仅站内投递。"
+      ],
+      [
+        "领取版本",
+        "并发处理",
+        "同一目标以领取版本提交结果；过期处理者的旧回执不能覆盖新领取或已送达结果。"
+      ]
+    ],
+    "response": [
+      [
+        "商品接收确认",
+        "正确确认／错误或缺失",
+        "只有可靠保存后针对原事件的有效确认才视为本目标送达，未知或错误确认重试。"
+      ],
+      [
+        "站内投递",
+        "accepted / replayed",
+        "accepted=true 表示正文与全部收件记录已提交，或同身份、同内容的重放已命中原文；replayed=true 是后者。不代表已读。"
+      ],
+      [
+        "状态流转",
+        "按每个目的地",
+        "PENDING 待发→IN_FLIGHT 处理中→DELIVERED 已送达；错误后退避回 PENDING，达到上限转 DEAD_LETTER 待人工处理。租约过期可重新领取。"
+      ]
+    ],
+    "samples": [
+      [
+        "核对例：已付但一方未确认",
+        "同一事件：商品已确认，站内目标重试中。订单保持已支付；只重试站内目标，不重复商品交接。"
+      ]
+    ],
+    "rules": [
+      [
+        "人工重投",
+        "仅耗尽的该目的地可退回待投并沿用原事件；不重新产生到账事件。"
+      ],
+      [
+        "无人可收的特殊关闭",
+        "仅限站内目标、从未送达、已经耗尽且最后原因为无人可收。要有覆盖企业的财务审核权、当前可信运营身份、现行处理版本和关闭理由；记 CLOSED_NO_RECIPIENT，不计已送达。一般技术错误、商品目标均不能这样关闭。"
+      ],
+      [
+        "恢复边界",
+        "本地已验证失败目标恢复；重投原事件而非重新记款、开单、生成站内消息。生产技术恢复授权另行对接。"
+      ]
+    ],
+    "test": [
+      [
+        "一方故障、另一方正常",
+        "正常方可独立送达；故障方可在恢复后重投。"
+      ],
+      [
+        "收件人为零→后续补权",
+        "首次不建正文或收件行，未成功目标可重投；已成功事件以后新增成员，不会追发或扩大原收件范围。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence",
+      "#messages/sequence/3",
+      "#payments/sequence/2"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "由订单服务登记并分投，商品与站内信目标分别确认；这不是浏览器可调用的公开重投入口。"
+      ],
+      [
+        "开始条件",
+        "对应业务事件及投递任务已提交。核实目的地状态，不以另一条投递是否完成作判断。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-audience",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "三种订单动作怎样找到收件人",
+    "summary": "站内信并非面向前端的通用群发接口。订单生产者按事件选择已登记的通知种类、业务订单与范围，再由消息模块核验当前权限。",
+    "method": "EVENT",
+    "path": "订单业务 → 站内收件",
+    "request": [
+      [
+        "OFFLINE_RECEIPT_SUBMITTED",
+        "回单已提交",
+        "模板取 orderNo、enterpriseName。覆盖该企业、具订单财务审核权的活跃运营财务人员收件。"
+      ],
+      [
+        "OFFLINE_RECEIPT_REJECTED",
+        "回单已驳回",
+        "模板取 orderNo、rejectReason。候选为原提交人，只向同企业当前仍获订单访问权的本人交付。"
+      ],
+      [
+        "ORDER_PAID",
+        "订单已确认到账",
+        "模板取 orderNo。候选为购买人，只向当前仍获订单访问权的本人交付；不改该事件另一个商品目标。"
+      ]
+    ],
+    "response": [
+      [
+        "OPS_RECEIPT_REVIEW",
+        "运营端目标",
+        "查待核验回单并办理。"
+      ],
+      [
+        "ENTERPRISE_RECEIPT_RESUBMIT",
+        "企业端目标",
+        "查看驳回理由，按当前条件补交。"
+      ],
+      [
+        "ENTERPRISE_ORDER_DETAIL",
+        "企业端目标",
+        "查看已付订单详情；不代表商品已经履约。"
+      ]
+    ],
+    "samples": [
+      [
+        "合成场景",
+        "企业示例 A 有两位经授权财务，经办人甲提交回单。两位财务分别收到回单待核验消息；后续被驳回，则通知仍有权限的甲，不广播给企业全体。"
+      ]
+    ],
+    "rules": [
+      [
+        "发送幂等",
+        "来源＋事件号＋通知种类定位同一条通知：内容一致复用原正文与原收件人，异内容 IDEMPOTENCY_CONFLICT，不改已读或正文。"
+      ],
+      [
+        "权限及边界",
+        "资格按当前人员身份、企业范围、业务权限，以及启用时的对象权限核对；无合格收件人 NO_ELIGIBLE_RECIPIENT，身份服务不可用不当作授权。这些是内部投递结果，不是给浏览器新增发送 API。无真实企业微信推送。"
+      ]
+    ],
+    "test": [
+      [
+        "同源同号同类型变更内容",
+        "冲突，不改原文、不清空已读状态。"
+      ],
+      [
+        "撤销某财务的企业范围",
+        "不可通过旧收件消息或旧链接继续办理；其他有权财务的记录不变。"
+      ]
+    ],
+    "links": [
+      "#messages/lanes",
+      "#messages/er",
+      "#messages/sequence/3"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "订单模块作为事件生产方；消息模块决定实时可收件对象，前端不提交自行拼出的收件人名单。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-session",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "确认当前收件身份",
+    "summary": "可选启动检查。后台从既有登录会话识别当前域与账号，未登录不会建立匿名收件箱。",
+    "method": "GET",
+    "path": "/api/inbox/session",
+    "request": [
+      [
+        "登录会话",
+        "必需",
+        "沿用企业或运营端已有的服务端会话；没有前端可指定的收件身份参数。"
+      ]
+    ],
+    "response": [
+      [
+        "realm",
+        "enum",
+        "ENTERPRISE 或 OPS。"
+      ],
+      [
+        "accountId",
+        "string",
+        "当前账号；仅用于展示身份，不能将它当成其他请求的授权凭证。"
+      ]
+    ],
+    "samples": [
+      [
+        "企业会话示例",
+        "{\"realm\":\"ENTERPRISE\",\"accountId\":\"DEMO-U1\"}"
+      ]
+    ],
+    "rules": [
+      [
+        "无会话",
+        "401 UNAUTHENTICATED；由已有登录流程建立会话，不使用示例身份来登录。"
+      ]
+    ],
+    "test": [
+      [
+        "企业端和运营端账号恰好同号",
+        "域仍不同，只查询当前身份的收件箱。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "企业端或运营端已有登录会话。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-list",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "获取可见消息列表",
+    "summary": "按不透明游标翻页。返回的列表和未读总数使用相同的实时权限过滤。",
+    "method": "GET",
+    "path": "/api/inbox/{endpoint}/list",
+    "request": [
+      [
+        "{endpoint}",
+        "路径 · 必填",
+        "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
+      ],
+      [
+        "size",
+        "query · 可选整数",
+        "1–100，默认20。与订单列表的 page/pageSize 不是同一种分页。"
+      ],
+      [
+        "cursor",
+        "query · 可选字符串",
+        "首屏不传；下一页原样回传服务端的 nextCursor（URL 编码），不要自己拼。"
+      ]
+    ],
+    "response": [
+      [
+        "items[]",
+        "数组",
+        "本人当前可见列表；没有消息时为空。"
+      ],
+      [
+        "items[].messageId / title / senderDisplayName",
+        "integer / string / string",
+        "正文标识、标题、发送方显示名。"
+      ],
+      [
+        "items[].receivedAt / readAt",
+        "整数毫秒 / 整数毫秒或 null",
+        "接收时间、本人第一次标读时间；null 为未读。"
+      ],
+      [
+        "items[].businessType / businessId / actionCode / actionAvailable",
+        "字符串 / 字符串 / 字符串 / 布尔",
+        "业务类型、对象标识、动作代码和操作入口提示。actionAvailable 不保证实际跳转仍有权。"
+      ],
+      [
+        "nextCursor / unreadCount",
+        "string 或 null / integer",
+        "无下一页为 null；未读数属于当前身份的所有可见消息，不限当前页。"
+      ]
+    ],
+    "samples": [
+      [
+        "请求",
+        "GET /api/inbox/ENTERPRISE/list?size=20"
+      ],
+      [
+        "成功（脱敏）",
+        "{\n  \"items\": [\n    {\n      \"messageId\": 101,\n      \"title\": \"订单到账通知\",\n      \"senderDisplayName\": \"订单通知\",\n      \"businessType\": \"ORDER\",\n      \"businessId\": \"O-DEMO-1\",\n      \"actionCode\": \"ENTERPRISE_ORDER_DETAIL\",\n      \"actionAvailable\": true,\n      \"receivedAt\": 1800000101000,\n      \"readAt\": null\n    }\n  ],\n  \"nextCursor\": null,\n  \"unreadCount\": 1\n}"
+      ]
+    ],
+    "rules": [
+      [
+        "失败响应",
+        "HTTP 错误 + {code,message}；401 UNAUTHENTICATED 回到登录，400 INVALID_REQUEST 改正参数；503 IDENTITY_UNAVAILABLE 稍后重试，不跳过权限检查。"
+      ],
+      [
+        "错误的会话域",
+        "列表返回 403 REALM_MISMATCH，不将另一端的数据当空列表。"
+      ]
+    ],
+    "test": [
+      [
+        "无权限但曾经收过",
+        "页面不得泄出消息、计数或跳转。"
+      ],
+      [
+        "收到多条通知",
+        "翻页使用返回游标，不用页面号；到 nextCursor=null 停止。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "已登录的收件人，路径中的 ENTERPRISE 或 OPS 必须和当前会话域一致。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-unread",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "查询未读数",
+    "summary": "徽标只统计本人当前可见且尚未标读的收件记录。",
+    "method": "GET",
+    "path": "/api/inbox/{endpoint}/unread",
+    "request": [
+      [
+        "{endpoint}",
+        "路径 · 必填",
+        "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
+      ]
+    ],
+    "response": [
+      [
+        "unreadCount",
+        "integer",
+        "当前用户的可见未读数，允许为 0。"
+      ]
+    ],
+    "samples": [
+      [
+        "成功",
+        "{\"unreadCount\":2}"
+      ]
+    ],
+    "rules": [
+      [
+        "失败响应",
+        "HTTP 错误 + {code,message}；401 UNAUTHENTICATED 回到登录，400 INVALID_REQUEST 改正参数；503 IDENTITY_UNAVAILABLE 稍后重试，不跳过权限检查。"
+      ],
+      [
+        "错域",
+        "403 REALM_MISMATCH。身份异常不可用时也不能把失败响应显示为真实的0条。"
+      ]
+    ],
+    "test": [
+      [
+        "同一正文，两人收件，甲标读",
+        "甲的未读数减少，乙不变。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "已登录的收件人，路径域与当前会话域一致。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-detail",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "读取消息正文",
+    "summary": "读取详情没有标读副作用；正文结构化，不从消息中提取第三方链接。",
+    "method": "GET",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}",
+    "request": [
+      [
+        "{endpoint}",
+        "路径 · 必填",
+        "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
+      ],
+      [
+        "{messageId}",
+        "路径 · 正整数",
+        "消息正文的标识，取当前人员可见列表的 messageId。"
+      ]
+    ],
+    "response": [
+      [
+        "messageId / title / senderDisplayName",
+        "integer / string / string",
+        "正文标识、标题和发送方。"
+      ],
+      [
+        "blocks[]",
+        "结构化数组",
+        "p / bold 块使用 text；list 块使用 items[]。不接受/执行消息 HTML。"
+      ],
+      [
+        "businessType / businessId / actionCode / actionAvailable",
+        "string / string / string / boolean",
+        "业务对象、动作和入口提示；不是跳转授权。"
+      ],
+      [
+        "receivedAt / readAt",
+        "整数毫秒 / 整数毫秒或 null",
+        "收件与本人标读时间；只打开正文不会设置 readAt。"
+      ]
+    ],
+    "samples": [
+      [
+        "请求",
+        "GET /api/inbox/ENTERPRISE/messages/101"
+      ],
+      [
+        "成功（脱敏）",
+        "{\n  \"messageId\": 101,\n  \"title\": \"订单到账通知\",\n  \"senderDisplayName\": \"订单通知\",\n  \"businessType\": \"ORDER\",\n  \"businessId\": \"O-DEMO-1\",\n  \"actionCode\": \"ENTERPRISE_ORDER_DETAIL\",\n  \"actionAvailable\": true,\n  \"receivedAt\": 1800000101000,\n  \"readAt\": null,\n  \"blocks\": [\n    {\n      \"type\": \"p\",\n      \"text\": \"示例订单已到账。\"\n    }\n  ]\n}"
+      ]
+    ],
+    "rules": [
+      [
+        "失败响应",
+        "HTTP 错误 + {code,message}；401 UNAUTHENTICATED 回到登录，400 INVALID_REQUEST 改正参数；503 IDENTITY_UNAVAILABLE 稍后重试，不跳过权限检查。"
+      ],
+      [
+        "隐藏对象的不存在/不可见",
+        "端不匹配、无权或未知消息按 404 MESSAGE_NOT_FOUND，不根据响应猜测是否存在。"
+      ]
+    ],
+    "test": [
+      [
+        "打开再返回列表，没有调用标读",
+        "readAt 和未读数不变。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "已登录的收件人，使用同域可见消息的 messageId。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-mark-read",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "显式标记本人已读",
+    "summary": "这是写动作，不是查看详情的别名。仅改变当前会话所属收件人的记录。",
+    "method": "POST",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}/read",
+    "request": [
+      [
+        "{endpoint}",
+        "路径 · 必填",
+        "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
+      ],
+      [
+        "{messageId}",
+        "路径 · 正整数",
+        "消息正文的标识，取当前人员可见列表的 messageId。"
+      ],
+      [
+        "请求体",
+        "无需",
+        "不传 accountId 或目标收件人。"
+      ]
+    ],
+    "response": [
+      [
+        "messageId / readAt / firstRead",
+        "integer / 整数毫秒 / boolean",
+        "首次成功写入 firstRead=true；同人重复请求 firstRead=false，返回首次写入的时间。"
+      ]
+    ],
+    "samples": [
+      [
+        "请求",
+        "POST /api/inbox/ENTERPRISE/messages/101/read"
+      ],
+      [
+        "成功（合成）",
+        "{\"messageId\":101,\"readAt\":1800000105000,\"firstRead\":true}"
+      ]
+    ],
+    "rules": [
+      [
+        "失败响应",
+        "HTTP 错误 + {code,message}；401 UNAUTHENTICATED 回到登录，400 INVALID_REQUEST 改正参数；503 IDENTITY_UNAVAILABLE 稍后重试，不跳过权限检查。"
+      ],
+      [
+        "隐藏对象的不存在/不可见",
+        "端不匹配、无权或未知消息按 404 MESSAGE_NOT_FOUND，不根据响应猜测是否存在。"
+      ]
+    ],
+    "test": [
+      [
+        "同人连续标记两次",
+        "只写一次，第二次不再减少未读数，其他收件人的状态不变。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "已登录的收件人，使用自己的同域收件记录对应的 messageId；不能代别人标读。"
+      ]
+    ]
+  },
+  {
+    "id": "inbox-jump",
+    "module": "messages",
+    "role": "企业端与运营端",
+    "title": "核准后再打开业务页面",
+    "summary": "列表里显示操作入口并不等于可以跳转；每次打开业务对象都由服务端再查目标可用性与当前权限。",
+    "method": "GET",
+    "path": "/api/inbox/{endpoint}/messages/{messageId}/jump",
+    "request": [
+      [
+        "{endpoint}",
+        "路径 · 必填",
+        "严格大写 ENTERPRISE（企业）或 OPS（运营财务），与服务端当前会话的身份域一致。不能用客户端传 recipientId、accountId 或身份域替代会话授权。"
+      ],
+      [
+        "{messageId}",
+        "路径 · 正整数",
+        "消息正文的标识，取当前人员可见列表的 messageId。"
+      ]
+    ],
+    "response": [
+      [
+        "allowed / targetRoute",
+        "boolean / string（成功）",
+        "当前允许时才返回受控的业务相对路由。前端按返回值导航，不拼接订单路径或利用旧链接。"
+      ],
+      [
+        "messageId / businessType / businessId / actionCode",
+        "integer / string / string / string",
+        "对应本次核验消息与业务目标。失败通常为非成功HTTP，不假定 200＋allowed=false。"
+      ]
+    ],
+    "samples": [
+      [
+        "请求",
+        "GET /api/inbox/ENTERPRISE/messages/101/jump"
+      ],
+      [
+        "成功（合成，仅路由示意）",
+        "{\"messageId\":101,\"allowed\":true,\"businessType\":\"ORDER\",\"businessId\":\"O-DEMO-1\",\"actionCode\":\"ENTERPRISE_ORDER_DETAIL\",\"targetRoute\":\"/enterprise/orders/O-DEMO-1\"}"
+      ],
+      [
+        "目标已不可用",
+        "HTTP 410  {\"code\":\"TARGET_UNAVAILABLE\",\"message\":\"business target is unavailable\"}"
+      ]
+    ],
+    "rules": [
+      [
+        "失败响应",
+        "HTTP 错误 + {code,message}；401 UNAUTHENTICATED 回到登录，400 INVALID_REQUEST 改正参数；503 IDENTITY_UNAVAILABLE 稍后重试，不跳过权限检查。"
+      ],
+      [
+        "隐藏对象的不存在/不可见",
+        "端不匹配、无权或未知消息按 404 MESSAGE_NOT_FOUND，不根据响应猜测是否存在。"
+      ],
+      [
+        "错误动作 / 目标不可用",
+        "403 ACTION_NOT_REGISTERED 或 410 TARGET_UNAVAILABLE 不导航；503 身份/对象目录不可用不放行。"
+      ]
+    ],
+    "test": [
+      [
+        "先读到列表，再撤回权限或移除目标",
+        "即使历史列表的 actionAvailable=true，也不可凭旧链接进入；处理当次 404/410/503 等真实响应。"
+      ]
+    ],
+    "links": [
+      "#messages/sequence/2",
+      "#messages/er"
+    ],
+    "prerequisites": [
+      [
+        "调用身份",
+        "已登录的收件人，使用同域可见消息的 messageId；目标页面权限单独核验。"
+      ]
+    ]
+  }
+]
